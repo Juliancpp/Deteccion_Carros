@@ -4,7 +4,7 @@ import os
 import queue
 import threading
 import time
-import traceback
+
 import uuid
 from collections import Counter
 from dataclasses import dataclass, field
@@ -21,6 +21,7 @@ from app.multicamera.coordinator import MultiCameraCoordinator
 from app.multicamera.event_candidate import EventCandidate
 from app.ocr import PlateReader
 from app.hotel.models import HotelVehicleEvent
+from app.runtime import atomic_write_jpeg
 from app.hotel.store import HotelStore, classify_event
 from app.hotel.plate_voting import vote_plates_multiframe
 from app.hotel.event_source import validate_hotel_event_source
@@ -90,7 +91,7 @@ class HotelEvidenceCapture(EvidenceCapture):
     def save_ocr_frame(self, image, camera_id, captured_at):
         path = self._build_filepath({"camera_id": camera_id, "timestamp": captured_at.isoformat()})
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        if not cv2.imwrite(path, image):
+        if not atomic_write_jpeg(path, image,quality=95):
             raise OSError("ocr_evidence_write_failed")
         return path
 
@@ -218,14 +219,15 @@ class MultiCameraEventConsumer:
         if self._thread:
             # Join con un timeout prudente para evitar bloqueos eternos
             self._thread.join(timeout=10.0 if drain else 2.0)
-            self._running = False
-            logger.info("MultiCameraEventConsumer detenido.")
+            self._running = self._thread.is_alive()
+            if self._running:
+                logger.warning("consumer_shutdown_timeout")
 
     @property
     def is_running(self) -> bool:
         """Devuelve True si el consumidor está activo."""
         with self._lock:
-            return self._running
+            return bool(self._running and self._thread and self._thread.is_alive())
 
     def get_status(self) -> ConsumerStatus:
         """Devuelve un objeto ConsumerStatus con las métricas actuales de procesamiento."""
@@ -289,7 +291,7 @@ class MultiCameraEventConsumer:
 
             # 1. Obtener candidatos nuevos de la cola del coordinador
             try:
-                event_candidate = self.coordinator.get_event(timeout=0.05)
+                event_candidate = self.coordinator.get_event(timeout=0.05) if len(self._pending_events)<4 else None
                 if event_candidate is not None:
                     self._pending_events.append({
                         "candidate": event_candidate,
@@ -365,44 +367,64 @@ class MultiCameraEventConsumer:
         return analyzer
 
     def _process_candidate_safely(self, candidate: EventCandidate, track_result: Optional[Any]) -> None:
+        inbox = getattr(self.coordinator, "_event_queue", None)
+        error = "PersistenceFailed"
         try:
-            self._process_resolved_candidate(candidate, track_result)
+            if hasattr(inbox, "finish"):
+                if self.hotel_store is None:
+                    self.hotel_store = HotelStore(self.hotel_db_path)
+                if self.db_manager is None:
+                    self.db_manager = DatabaseManager(self._db_path or config.DATABASE_PATH)
+            if self._process_resolved_candidate(candidate, track_result):
+                error = None
         except Exception as e:
             self._record_stage_failure("consumer_wrapper", e)
-            logger.error(
-                "Excepción no controlada procesando candidato %s/%s:\n%s",
-                getattr(candidate, "camera_id", "?"),
-                getattr(candidate, "track_id", "?"),
-                traceback.format_exc(limit=20),
-            )
+            error = type(e).__name__
+
+        finally:
+            if hasattr(inbox, "finish"):
+                inbox.finish(candidate.event_id,error)
 
     def _process_candidate(self, candidate: EventCandidate) -> None:
         """Alias de compatibilidad con pruebas unitarias."""
         self._process_candidate_safely(candidate, None)
 
     def _record_stage_failure(self, stage: str, exc: Exception) -> None:
-        message = f"{stage}: {type(exc).__name__}: {exc}"
+        message = f"{stage}: {type(exc).__name__}"
         with self._lock:
             self._failed_events += 1
             self._total_failures += 1
             self._consecutive_failures += 1
             self._last_error_at = time.time()
             self._last_error = message[:500]
-        logger.warning("Fallo controlado en etapa %s: %s", stage, exc, exc_info=True)
+        logger.warning("stage_failure stage=%s error=%s",stage,type(exc).__name__)
 
     @staticmethod
     def _append_note(notes: str, reason: str) -> str:
         return f"{reason}; {notes}" if notes and reason not in notes else (notes or reason)
 
-    def _process_resolved_candidate(self, candidate: EventCandidate, track_result: Optional[Any]) -> None:
+    def _process_resolved_candidate(self, candidate: EventCandidate, track_result: Optional[Any]) -> bool:
         """Valida, ejecuta OCR (con votación multiframe), guarda evidencia y persiste los resultados."""
         existing = self.hotel_store.get_event(candidate.event_id) if self.hotel_store else None
+        durable=hasattr(getattr(self.coordinator,"_event_queue",None),"finish")
         if existing is not None:
+            if durable and not existing["evidence_path"]:
+                # The first attempt may have committed the visit during an evidence I/O failure.
+                crop = safe_crop(candidate.frame, candidate.bbox, padding=self._padding).crop
+                if crop is None:
+                    raise ValueError("Invalid recovery crop")
+                path = self.evidence.save_ocr_frame(crop, candidate.camera_id, candidate.captured_at)
+                with self.hotel_store.conn as c:
+                    c.execute(
+                        "UPDATE hotel_vehicle_events SET evidence_path=? WHERE event_id=? AND coalesce(evidence_path,'')=''",
+                        (path, candidate.event_id),
+                    )
+                existing=self.hotel_store.get_event(candidate.event_id)
             if self.db_manager:
                 self.db_manager.save_event(dict(source_event_id=candidate.event_id,timestamp=existing["occurred_at"],
                     plate=existing["plate"],confidence=existing["plate_confidence"],type=existing["movement"],
                     vehicle_id=existing["track_id"],image_path=existing["evidence_path"],camera=existing["camera_id"]))
-            return
+            return True
         start_time = time.perf_counter()
         success = False
         is_invalid = False
@@ -462,6 +484,14 @@ class MultiCameraEventConsumer:
                     })
 
             # Si no hay frames adicionales buffered, usar el frame del evento como fallback
+            live_sequences = {(f["source_sequence"], f["captured_at"]) for f in ocr_candidates}
+            ocr_candidates.extend(
+                f
+                for f in candidate.saved_frames
+                if (f["source_sequence"], f["captured_at"]) not in live_sequences
+            )
+            ocr_candidates.sort(key=lambda f: f["frame_score"], reverse=True)
+            del ocr_candidates[5:]
             if not ocr_candidates:
                 ocr_candidates.append({
                     "frame": frame,
@@ -534,8 +564,8 @@ class MultiCameraEventConsumer:
                 except Exception as e:
                     with self._lock:
                         self._evidence_failures += 1
-                        self._last_error = f"Error al guardar evidencia: {e}"
-                    logger.warning("Fallo no crítico guardando evidencia: %s", e, exc_info=True)
+                        self._last_error = f"Error al guardar evidencia: {type(e).__name__}"
+                    logger.warning("evidence_write_failed error=%s",type(e).__name__)
 
             if any(r.get("evidence_error") for r in diagnostics["frames"]):
                 review_required = True
@@ -592,6 +622,7 @@ class MultiCameraEventConsumer:
                         evidence_path=evidence_path,
                         review_required=review_required,
                         notes=notes,
+                        clip_status="PENDING" if self.clip_manager else "DISABLED",
                         source="geometry_gate" if candidate.geometry_gate else "mvp_hotel",
                         plate_supporting_frames_json=json.dumps(voted_res.get("supporting_frame_ids", ())),
                         capture_session=candidate.session_id,
@@ -620,8 +651,8 @@ class MultiCameraEventConsumer:
                             )
                         except Exception as clip_exc:
                             with self._lock:
-                                self._last_error = f"Fallo al solicitar clip: {clip_exc}"
-                            logger.warning("Fallo no crítico al solicitar clip: %s", clip_exc, exc_info=True)
+                                self._last_error = f"Fallo al solicitar clip: {type(clip_exc).__name__}"
+                            logger.warning("clip_request_failed error=%s",type(clip_exc).__name__)
                 except Exception as e:
                     with self._lock:
                         self._database_failures += 1
@@ -631,11 +662,11 @@ class MultiCameraEventConsumer:
 
             logger.info("event_persistence camera=%s elapsed_ms=%.2f failed=%s",
                         candidate.camera_id, (time.perf_counter() - db_start) * 1000, persistence_failed)
-            success = not persistence_failed
+            success = not persistence_failed and (not durable or bool(evidence_path))
 
         except Exception as e:
-            err_msg = str(e)
-            logger.warning("Excepción procesando EventCandidate: %s", e)
+            err_msg = type(e).__name__
+            logger.warning("candidate_failed error=%s",err_msg)
 
         # Registro de métricas e incremento de contadores bajo candado
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
@@ -656,6 +687,8 @@ class MultiCameraEventConsumer:
                 self._average_processing_ms = (
                     self._total_processing_ms / self._processed_events
                 )
+
+        return success
 
     def _inspect_frames(self, event, logical_id, frames):
         candidates = []

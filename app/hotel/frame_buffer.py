@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import threading
 import time
 from dataclasses import dataclass
@@ -44,6 +45,9 @@ class FrameCandidate:
 
 class TrackFrameBuffer:
     def __init__(self, max_candidates: int = 8, ttl_seconds: float = 20.0, time_fn=time.time) -> None:
+        self.camera_limit = max(1, int(os.getenv("HOTEL_BUFFER_TRACKS", "32")))
+        self.byte_limit = max(1, int(os.getenv("HOTEL_BUFFER_MIB", "128"))) * 2**20
+        self.evictions = 0
         self.max_candidates = max_candidates
         self.ttl_seconds = ttl_seconds
         self._time_fn = time_fn
@@ -96,6 +100,21 @@ class TrackFrameBuffer:
             self.candidates_stored += 1
             self._last_seen[key] = self._time_fn()
             self._cleanup_nolock()
+            keys = sorted((k for k in self._buffers if k[0] == camera_id), key=self._last_seen.get)
+            size = sum(v.frame.nbytes for k in keys for v in self._buffers[k])
+            while keys and (size > self.byte_limit or len(keys) > self.camera_limit):
+                oldest = keys.pop(0)
+                size -= sum(v.frame.nbytes for v in self._buffers.pop(oldest))
+                self._last_seen.pop(oldest)
+                self.evictions += 1
+
+    def stats(self):
+        with self._lock:
+            return dict(
+                tracks=len(self._buffers),
+                bytes=sum(v.frame.nbytes for values in self._buffers.values() for v in values),
+                evictions=self.evictions,
+            )
 
     def best(self, camera_id: str, track_id_or_ids: int | list[int] | set[int], limit: int = 5, *, session_id: str = "") -> list[FrameCandidate]:
         with self._lock:

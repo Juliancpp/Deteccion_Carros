@@ -32,6 +32,7 @@ class EventCandidate:
     logical_id: int | None = None
     geometry_gate: bool = False
     session_id: str = ""
+    saved_frames: tuple = ()
 
 
     def __post_init__(self):

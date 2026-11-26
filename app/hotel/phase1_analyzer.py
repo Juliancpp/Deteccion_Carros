@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from app import config
@@ -25,7 +26,15 @@ class _TrackPhase1State:
 
 
 class HotelPhase1Analyzer:
-    def __init__(self, camera: CameraSettings, *, time_fn=time.time, session_id: str = "") -> None:
+    def __init__(
+        self,
+        camera: CameraSettings,
+        *,
+        time_fn=time.monotonic,
+        session_id: str = "",
+        emit_evidence: bool = True,
+    ) -> None:
+        self.emit_evidence=emit_evidence
         self.camera = camera
         self.session_id = session_id
         self._time_fn = time_fn
@@ -55,6 +64,8 @@ class HotelPhase1Analyzer:
             max_gap_seconds=config.TRACK_LINKER_MAX_GAP_SECONDS,
             max_distance=config.TRACK_LINKER_MAX_DISTANCE,
         )
+        self.final_ttl = max(1, float(os.getenv("HOTEL_FINAL_TRACK_TTL", "30")))
+        self.final_limit = max(1,int(os.getenv("HOTEL_FINAL_TRACK_LIMIT","64")))
         self._tracks: dict[int, _TrackPhase1State] = {}
         self._latest_results: dict[int, HotelTrackResult] = {}
         self.finalized_results: list[HotelTrackResult] = []
@@ -88,6 +99,9 @@ class HotelPhase1Analyzer:
                     vehicle_confidence=float(vehicle.get("confidence", 0.0)),
                 )
                 self._tracks[track_id] = state
+            if state.finalized:
+                self.finalized_results = [r for r in self.finalized_results if r.track_id != track_id]
+                state.finalized = False
             state.last_seen_at = captured_at
             state.last_seen_monotonic = now
             state.last_bbox = bbox
@@ -118,9 +132,18 @@ class HotelPhase1Analyzer:
             reason = _reason(room.room_status, direction.movement, finalized=False)
             copy_frame = room.room_status != state.last_room_status and room.room_status in {"PROBABLE", "CONFIRMADA"}
             state.last_room_status = room.room_status
-            
-            result = self._build_result(track_id, state, direction, room, frame.copy() if copy_frame else None, reason, False, logical_id)
-            self._latest_results[track_id] = result
+
+            result = self._build_result(
+                track_id,
+                state,
+                direction,
+                room,
+                frame.copy() if copy_frame and self.emit_evidence else None,
+                reason,
+                False,
+                logical_id,
+            )
+            self._latest_results[track_id] = replace(result,evidence_frame=None)
             emitted.append(result)
             
         for track_id, state in list(self._tracks.items()):
@@ -143,13 +166,26 @@ class HotelPhase1Analyzer:
             logical_id = self.linker.get_logical_id(self.camera.camera_id, track_id)
 
             reason = _reason(room.room_status, direction.movement, finalized=True)
-            result = self._build_result(track_id, state, direction, room, frame.copy(), reason, True, logical_id)
+            result = self._build_result(track_id, state, direction, room, frame.copy() if self.emit_evidence else None, reason, True, logical_id)
             state.finalized = True
-            self._latest_results[track_id] = result
-            self.finalized_results.append(result)
+            self._latest_results[track_id] = replace(result, evidence_frame=None)
+            self.finalized_results.append(self._latest_results[track_id])
             emitted.append(result)
             
+        self.cleanup()
         return emitted
+
+    def cleanup(self):
+        cutoff = self._time_fn() - self.final_ttl
+        while self.finalized_results:
+            result = self.finalized_results[0]
+            state = self._tracks[result.track_id]
+            if len(self.finalized_results) <= self.final_limit and state.last_seen_monotonic >= cutoff:
+                break
+            self.finalized_results.pop(0)
+            self._tracks.pop(result.track_id)
+            self._latest_results.pop(result.track_id, None)
+            self.linker.forget(self.camera.camera_id, result.track_id)
 
     def latest_results(self) -> list[HotelTrackResult]:
         return list(self._latest_results.values())

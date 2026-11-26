@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import sqlite3
 import threading
 import time
 import uuid
@@ -95,6 +96,8 @@ class MultiCameraCoordinator:
         dvr_settings: DVRSettings,
         camera_settings: list[CameraSettings],
         *,
+        event_queue=None,
+        show_passage_overlay: bool = True,
         geometry_sink: Callable[[list[GeometryEvent]], None] | None = None,
         detector: Any | None = None,
         detector_factory: DetectorFactory = VehicleDetector,
@@ -106,6 +109,7 @@ class MultiCameraCoordinator:
         status_window_seconds: float = config.INFERENCE_STATUS_WINDOW_SECONDS,
     ) -> None:
         self.geometry_sink = geometry_sink
+        self.show_passage_overlay = show_passage_overlay
         self.dvr_settings = dvr_settings
         self.camera_settings = [camera for camera in camera_settings if camera.enabled]
         self.detector = detector if detector is not None else detector_factory()
@@ -116,7 +120,7 @@ class MultiCameraCoordinator:
         self._stream_factory = stream_factory or (lambda dvr, camera: RTSPStream(dvr, camera))
         self._tracker_factory = tracker_factory or (lambda camera_id: VehicleTracker(camera_id=camera_id))
         self._line_detector_factory = line_detector_factory or _passage_detector_from_camera
-        self._event_queue: queue.Queue[EventCandidate] = queue.Queue(maxsize=config.EVENT_QUEUE_MAXSIZE)
+        self._event_queue: queue.Queue[EventCandidate] = event_queue if event_queue is not None else queue.Queue(maxsize=config.EVENT_QUEUE_MAXSIZE)
 
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
@@ -273,7 +277,7 @@ class MultiCameraCoordinator:
     @staticmethod
     def _camera_due(context: CameraContext, now: float) -> bool:
         interval = 1.0 / max(context.target_fps, 0.001)
-        return now - context.last_inference_at >= interval
+        return now - context.last_inference_start >= interval
 
     def _process_camera(self, context: CameraContext, now: float) -> bool:
         stream_status = context.stream.get_status()
@@ -292,6 +296,7 @@ class MultiCameraCoordinator:
         context.source_sequence = latest.sequence
         frame = latest.frame.copy()
 
+        context.last_inference_start = now
         start = time.perf_counter()
         try:
             detections = self.detector.detect(frame)
@@ -329,7 +334,7 @@ class MultiCameraCoordinator:
             detections_count=len(detections),
             tracked_vehicles=tuple(dict(vehicle) for vehicle in tracked),
             annotated_frame=annotated.copy() if self.copy_result_frame else None,
-            raw_frame=frame.copy() if self.copy_result_frame else None,
+            raw_frame=frame if self.copy_result_frame else None,
         )
 
         with self._lock:
@@ -448,7 +453,7 @@ class MultiCameraCoordinator:
         frame_width: int,
         frame_height: int,
     ) -> EventCandidate:
-        frame_copy = frame.copy() if config.EVENT_FRAME_COPY_ENABLED else None
+        frame_copy = frame if config.EVENT_FRAME_COPY_ENABLED else None
         x1, y1, x2, y2 = [int(value) for value in vehicle["bbox"]]
         return EventCandidate(
             event_id=str(uuid.uuid5(uuid.NAMESPACE_URL, repr((context.camera_id, confirmation.occurred_at.isoformat(),
@@ -476,12 +481,14 @@ class MultiCameraCoordinator:
     def _publish_event(self, context: CameraContext, event: EventCandidate) -> None:
         try:
             self._event_queue.put_nowait(event)
-        except queue.Full:
+        except (queue.Full, OSError, sqlite3.Error, ValueError) as exc:
             with self._lock:
                 self._event_queue_dropped += 1
                 context.event_queue_dropped += 1
-                context.last_error = "cola de eventos llena"
-            logger.warning("camera=%s event=event_queue_full", context.camera_id)
+                context.last_error = (
+                    "cola de eventos llena" if isinstance(exc, queue.Full) else type(exc).__name__
+                )
+            logger.warning("camera=%s event=enqueue_failed error=%s", context.camera_id,type(exc).__name__)
             return
         with self._lock:
             context.events_published += 1
@@ -528,7 +535,8 @@ class MultiCameraCoordinator:
             return frame
         annotated = self.detector.draw_detections(frame, tracked)
         fps = self._actual_fps(context, time.monotonic())
-        self._draw_passage(annotated, context)
+        if self.show_passage_overlay:
+            self._draw_passage(annotated, context)
         if context.geometry_detector is not None:
             draw_features(annotated, context.geometry_detector.features)
         self._draw_centers(annotated, tracked)

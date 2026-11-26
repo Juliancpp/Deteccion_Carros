@@ -34,6 +34,7 @@ from app.settings import load_settings
 from app.ocr import PlateReader
 from app.export.excel_exporter import HotelExcelExporter
 from app.hotel.store import HotelStore
+from app.multicamera.durable_queue import DurableEventQueue
 from app.runtime import atomic_write_jpeg, atomic_write_json, runtime_snapshot_path, snapshot_info
 import app.config as config
 
@@ -70,13 +71,18 @@ def main() -> int:
 
     # Inicializar componentes
     geometry_store = HotelStore(config.HOTEL_DATABASE_PATH) if any(c.enabled and c.geometry for c in cameras) else None
-    pending_geometry = deque()
+    frame_buffer = TrackFrameBuffer(max_candidates=6, ttl_seconds=float(os.getenv("HOTEL_FRAME_TTL", "20")))
+    inbox = DurableEventQueue(os.path.join(os.path.dirname(config.HOTEL_DATABASE_PATH),"pending_crossings"),frame_buffer)
     coordinator = MultiCameraCoordinator(
-        settings.dvr, cameras,
-        geometry_sink=pending_geometry.append if geometry_store else None,
+        settings.dvr,
+        cameras,
+        event_queue=inbox,
+        show_passage_overlay=os.getenv("HOTEL_PASSAGE_OVERLAY", "1") != "0",
+        geometry_sink=(lambda events: _flush_geometry(geometry_store, deque([events])))
+        if geometry_store
+        else None,
     )
-    frame_buffer = TrackFrameBuffer(max_candidates=6, ttl_seconds=20.0)
-    analyzers = {camera.camera_id: HotelPhase1Analyzer(camera) for camera in cameras}
+    analyzers = {camera.camera_id: HotelPhase1Analyzer(camera,emit_evidence=False) for camera in cameras}
 
     # Inicializar Consumidor de Eventos MVP
     plate_reader = PlateReader()
@@ -96,6 +102,7 @@ def main() -> int:
             crf=28,
             width=960,
             height=540,
+            entry_room_seconds=float(os.getenv("HOTEL_ENTRY_CLIP_SECONDS","5")),
             max_queue_size=8
         )
         clip_manager.start()
@@ -129,19 +136,22 @@ def main() -> int:
         next_status = 0.0
 
         while time.monotonic() < end_at and not shutdown_event.is_set():
-            if geometry_store:
-                _flush_geometry(geometry_store, pending_geometry)
+            frame_buffer.cleanup()
+            for analyzer in analyzers.values():
+                analyzer.cleanup()
+            if not consumer.is_running:
+                raise RuntimeError("El consumidor de cruces se detuvo; la cola se recupera al reiniciar")
             if not coordinator.is_running():
                 raise RuntimeError("El coordinador de inferencia se detuvo")
             for camera in cameras:
                 try:
-                    result = coordinator.get_latest_result(camera.camera_id, after_sequence=last_sequences[camera.camera_id],
+                    result = coordinator.get_latest_result(camera.camera_id, after_sequence=last_sequences[camera.camera_id], copy_frame=False,
                                                            after_session=analyzers[camera.camera_id].session_id)
                     if result is None:
                         continue
 
                     if analyzers[camera.camera_id].session_id != result.session_id:
-                        analyzers[camera.camera_id] = HotelPhase1Analyzer(camera, session_id=result.session_id)
+                        analyzers[camera.camera_id] = HotelPhase1Analyzer(camera, session_id=result.session_id,emit_evidence=False)
                     last_sequences[camera.camera_id] = result.source_sequence
 
                     # Feed clip buffers
@@ -211,23 +221,19 @@ def main() -> int:
         exit_code = 1
     finally:
         print("[RUNNER] Deteniendo hilos de procesamiento de forma segura...")
-        if clip_manager is not None:
-            clip_manager.stop(drain=True)
             
         scheduler_ok = coordinator.stop(stop_streams=False)
         consumer.stop(drain=True)
+        if clip_manager is not None:
+            clip_manager.stop(drain=True)
+        if scheduler_ok and not consumer.is_running:
+            inbox.close()
         if geometry_store and scheduler_ok:
-            try:
-                _flush_geometry(geometry_store, pending_geometry)
-            except Exception as exc:
-                print(f"[RUNNER] Falló persistencia de geometría: {exc}")
-                exit_code = 1
-            finally:
-                geometry_store.close()
+            geometry_store.close()
         streams_ok = _stop_streams(coordinator)
         coordinator.contexts.clear()
         
-        if not scheduler_ok or not streams_ok:
+        if not scheduler_ok or not streams_ok or consumer.is_running:
             exit_code = 1
 
         # Write stopped status JSON
@@ -235,7 +241,7 @@ def main() -> int:
             _write_stopped_status_json(args.status_file)
 
         # Exportar automáticamente a Excel en cada apagado limpio
-        if os.path.exists(config.HOTEL_DATABASE_PATH):
+        if exit_code == 0 and os.path.exists(config.HOTEL_DATABASE_PATH):
             print(f"[RUNNER] Generando reporte excel automatizado en: {args.excel_output} ...")
             store = HotelStore(config.HOTEL_DATABASE_PATH)
             try:
@@ -256,7 +262,7 @@ def main() -> int:
 
 
 def _flush_geometry(store, pending):
-    # Only the scheduler appends and only the runner removes committed batches.
+    # The scheduler publishes geometry only after the SQLite batch commits.
     for _ in range(len(pending)):
         batch = []
         for event in pending[0]:
@@ -328,13 +334,11 @@ def _write_status_json(status_file: str, coordinator, analyzers, consumer, clip_
         latest_runs = analyzer.latest_results() if analyzer else []
         
         last_event_type = None
-        last_plate = None
         last_room = None
         
         if latest_runs:
             last_run = latest_runs[-1]
             last_event_type = last_run.movement
-            last_plate = getattr(last_run, "plate", None)
             last_room = last_run.room_number
 
         geometry = getattr(getattr(analyzer, "camera", None), "geometry", None)
@@ -352,7 +356,6 @@ def _write_status_json(status_file: str, coordinator, analyzers, consumer, clip_
             "inference_ms": cam.inference_ms_last,
             "active_tracks": int(len(cam.active_track_ids)),
             "last_event_type": last_event_type,
-            "last_plate": last_plate,
             "last_room": last_room,
             "last_error": cam.last_error
         }
@@ -378,8 +381,12 @@ def _write_status_json(status_file: str, coordinator, analyzers, consumer, clip_
         "review_pending": int(review_pending),
         "ocr_completed": int(ocr_completed),
         "ocr_session_counts": cons_status.ocr_counts,
+        "durable_queue": coordinator._event_queue.stats()
+        if hasattr(coordinator._event_queue, "stats")
+        else {},
+        "frame_buffer": consumer.frame_buffer.stats() if consumer.frame_buffer else {},
         "clip_jobs_pending": int(clip_pending),
-        "cameras": camera_data
+        "cameras": camera_data,
     }
 
     try:

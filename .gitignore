@@ -65,3 +65,6 @@ dist/deteccion-carros-private.tar.gz.sha256
 /backups/
 *.bak.*
 *.backup_before_*
+
+# Cola privada de cruces, contiene evidencias temporales
+/database/pending_crossings/
