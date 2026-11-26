@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import collections
 import threading
 import time
@@ -19,6 +20,9 @@ class CameraClipBuffer:
         self.buffer_seconds = buffer_seconds
         self.max_len = int(sample_fps * buffer_seconds)
         self.frames: collections.deque[dict] = collections.deque(maxlen=self.max_len)
+        self.max_bytes = max(1, int(os.getenv("HOTEL_CLIP_BUFFER_MIB", "128"))) * 2**20
+        self.buffer_bytes = 0
+        self.evictions=0
         self.lock = threading.Lock()
         self.last_inserted_mono_time = 0.0
 
@@ -32,16 +36,17 @@ class CameraClipBuffer:
         now = time.monotonic()
         interval = 1.0 / self.sample_fps
         
-        # Muestrear a 5 FPS máximo
-        if now - self.last_inserted_mono_time < (interval - 0.01):
-            return False
-            
-        self.last_inserted_mono_time = now
-        
-        # Copia defensiva del frame crudo
-        frame_copy = frame.copy()
-        
         with self.lock:
+            if now - self.last_inserted_mono_time < interval - 0.01 or frame.nbytes > self.max_bytes:
+                return False
+            self.last_inserted_mono_time = now
+            frame_copy = frame.copy()
+            while self.frames and (
+                len(self.frames) >= self.max_len or self.buffer_bytes + frame_copy.nbytes > self.max_bytes
+            ):
+                self.buffer_bytes -= self.frames.popleft()["frame"].nbytes
+                self.evictions += 1
+            self.buffer_bytes+=frame_copy.nbytes
             self.frames.append({
                 "mono_time": now,
                 "captured_at": captured_at,
@@ -76,3 +81,4 @@ class CameraClipBuffer:
     def clear(self) -> None:
         with self.lock:
             self.frames.clear()
+            self.buffer_bytes=0

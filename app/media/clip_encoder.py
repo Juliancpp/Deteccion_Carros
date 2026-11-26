@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import os
+import tempfile
+import select
+import time
+from functools import lru_cache
 import shutil
 import subprocess
 import logging
@@ -83,82 +87,80 @@ def encode_clip(
         raise ValueError("Cannot encode a clip without valid frames.")
 
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    tmp_output = output_path + ".tmp.mp4"
-
+    codec = _codec_options()
+    fd, tmp_output = tempfile.mkstemp(
+        prefix="." + os.path.basename(output_path) + ".", suffix=".tmp.mp4", dir=os.path.dirname(output_path)
+    )
+    os.close(fd)
     cmd = [
         "ffmpeg",
+        "-hide_banner",
+        "-loglevel",
+        "error",
         "-y",
-        "-f", "image2pipe",
-        "-vcodec", "mjpeg",
-        "-r", str(fps),
-        "-i", "-",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "bgr24",
+        "-s",
+        f"{width}x{height}",
+        "-r",
+        str(fps),
+        "-i",
+        "-",
         "-an",
-        "-c:v", "libx264",
-        "-preset", "ultrafast",
-        "-crf", str(crf),
-        "-pix_fmt", "yuv420p",
-        "-movflags", "+faststart",
-        tmp_output
+        *codec,
+        "-crf",
+        str(crf),
+        "-threads",
+        "2",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        tmp_output,
     ]
-
-    process = subprocess.Popen(
-        cmd,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        close_fds=True
-    )
-
     try:
-        for item in valid_frames:
-            frame = item["frame"]
-            
-            # Resize frame to target dimensions
-            frame_resized = cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA)
-            
-            # Apply dynamic text overlays
-            _draw_clip_overlay(frame_resized, item["captured_at"], item["sequence"], metadata)
-            
-            # Encode frame to JPEG format
-            success, jpeg_data = cv2.imencode(".jpg", frame_resized, [cv2.IMWRITE_JPEG_QUALITY, 85])
-            if not success:
-                continue
-                
+        with subprocess.Popen(
+            cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, bufsize=0
+        ) as proc:
             try:
-                process.stdin.write(jpeg_data.tobytes())
-            except BrokenPipeError as exc:
-                raise RuntimeError("FFmpeg pipe closed while writing frames.") from exc
-
-        if process.stdin:
-            process.stdin.close()
-            process.stdin = None
-        stdout, stderr = process.communicate(timeout=15.0)
-
-        if process.returncode != 0:
-            err_msg = stderr.decode(errors="replace")
-            raise RuntimeError(f"FFmpeg returned code {process.returncode}: {err_msg}")
+                deadline = time.monotonic() + max(20, len(valid_frames) / fps * 3)
+                pipe = proc.stdin.fileno()
+                os.set_blocking(pipe, False)
+                for item in valid_frames:
+                    resized = cv2.resize(item["frame"], (width, height), interpolation=cv2.INTER_AREA)
+                    _draw_clip_overlay(resized, item["captured_at"], item["sequence"], metadata)
+                    remaining = memoryview(resized).cast("B")
+                    while remaining:
+                        timeout = deadline - time.monotonic()
+                        if timeout <= 0 or not select.select([], [pipe], [], timeout)[1]:
+                            raise TimeoutError("FFmpeg agotó el tiempo de escritura")
+                        remaining = remaining[os.write(pipe, remaining) :]
+                proc.stdin.close()
+                if proc.wait(timeout=max(0.1, deadline - time.monotonic())):
+                    raise RuntimeError("FFmpeg no pudo codificar el clip")
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
         os.replace(tmp_output, output_path)
+    finally:
+        if os.path.exists(tmp_output):
+            os.unlink(tmp_output)
 
-    except subprocess.TimeoutExpired as e:
-        process.kill()
-        try:
-            process.communicate(timeout=2.0)
-        except Exception:
-            pass
-        raise RuntimeError("FFmpeg timed out while encoding clip.") from e
-    except Exception as e:
-        try:
-            process.kill()
-        except Exception:
-            pass
-        try:
-            if process.stdin:
-                process.stdin.close()
-        except Exception:
-            pass
-        try:
-            if os.path.exists(tmp_output):
-                os.remove(tmp_output)
-        except Exception:
-            pass
-        raise e
+
+@lru_cache(maxsize=1)
+def _codec_options():
+    listing = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True, check=True, timeout=5
+    ).stdout
+    encoders = {
+        line.split()[1]
+        for line in listing.splitlines()
+        if line.strip().startswith("V") and len(line.split()) > 1
+    }
+    if "libx264" in encoders:
+        return ["-c:v", "libx264", "-preset", "ultrafast"]
+    if "libvpx-vp9" in encoders:
+        return ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-b:v", "0"]
+    raise RuntimeError("FFmpeg requiere libx264 o libvpx-vp9")

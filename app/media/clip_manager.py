@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import queue
 import time
 import uuid
@@ -28,7 +29,8 @@ class ClipManager:
         crf: int = 28,
         width: int = 960,
         height: int = 540,
-        max_queue_size: int = 8
+        max_queue_size: int = 8,
+        entry_room_seconds: float | None = None,
     ) -> None:
         self.db_path = db_path
         self.clips_dir = clips_dir
@@ -37,6 +39,7 @@ class ClipManager:
         self.pre_seconds = pre_seconds
         self.post_seconds = post_seconds
         self.crf = crf
+        self.entry_room_seconds = min(max(0,buffer_seconds-pre_seconds),entry_room_seconds if entry_room_seconds is not None else post_seconds)
         self.width = width
         self.height = height
         self.max_queue_size = max_queue_size
@@ -73,6 +76,7 @@ class ClipManager:
         with self.stats_lock:
             if self._running:
                 return
+            self.recover_interrupted()
             self._running = True
             self._stop_event.clear()
             self._thread = threading.Thread(target=self._worker_loop, name="ClipManagerWorker", daemon=True)
@@ -123,12 +127,12 @@ class ClipManager:
             return False
 
         try:
-            self.queue.put(job, block=False)
+            self._update_db_status(event_id, "PENDING")
             with self.stats_lock:
+                self.queue.put(job, block=False)
                 self.pending_jobs_count += 1
             
-            # Update event status in DB to PENDING
-            self._update_db_status(event_id, "PENDING")
+
             return True
         except queue.Full:
             logger.warning("ClipManager queue full. Drop request for event_id: %s", event_id)
@@ -142,6 +146,54 @@ class ClipManager:
     def is_alive(self) -> bool:
         with self.stats_lock:
             return self._running and self._thread is not None and self._thread.is_alive()
+
+    def clip_path(self, camera_id, anchor_at, event_id):
+        name = uuid.uuid5(uuid.NAMESPACE_URL, "hotel-clip:" + event_id).hex + ".mp4"
+        return os.path.join(self.clips_dir, camera_id, anchor_at.date().isoformat(), name)
+
+    def recover_interrupted(self):
+        # Only run before accepting jobs for the new runner session.
+        if not os.path.isfile(self.db_path):
+            return
+        with sqlite3.connect(self.db_path) as conn:
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='hotel_vehicle_events'").fetchone():
+                return
+            for key, cam, at in conn.execute(
+                "SELECT event_id,camera_id,occurred_at FROM hotel_vehicle_events WHERE clip_status='PENDING'"
+            ).fetchall():
+                path = self.clip_path(cam, datetime.fromisoformat(at), key)
+                for unfinished in Path(path).parent.glob("." + Path(path).name + ".*.tmp.mp4"):
+                    unfinished.unlink(missing_ok=True)
+                if os.path.isfile(path) and os.path.getsize(path) > 0:
+                    self._update_db_success_conn(conn, key, path)
+                else:
+                    self._update_db_failed_conn(
+                        conn, key, "Captura interrumpida; buffer anterior no disponible"
+                    )
+
+    def _post_window(self, conn, job):
+        anchor = job["anchor_at"]
+        now = lambda: datetime.now(anchor.tzinfo)
+        entry = job["event_type"].startswith("ENTRADA")
+        duration = self.entry_room_seconds if entry else self.post_seconds
+        deadline = time.monotonic() + max(
+            0, min(duration, (anchor + timedelta(seconds=duration) - now()).total_seconds())
+        )
+        while True:
+            if entry:
+                from app.hotel.visits import epoch
+
+                start = epoch(anchor)
+                result = conn.execute(
+                    "SELECT min(instant) FROM visit_rooms WHERE visit_id=? AND origin='geometry' AND instant BETWEEN ? AND ?",
+                    (job["event_id"], start, start + duration),
+                ).fetchone()
+                if result and result[0] is not None:
+                    return result[0] - start
+            delay = deadline - time.monotonic()
+            if delay <= 0 or self._stop_event.is_set():
+                return duration
+            self._stop_event.wait(min(0.2, delay))
 
     def _worker_loop(self) -> None:
         """Background loop executing clip encoding tasks."""
@@ -172,23 +224,16 @@ class ClipManager:
                 camera_id = job["camera_id"]
                 anchor_at = job["anchor_at"]
 
-                post_time_needed = anchor_at + timedelta(seconds=self.post_seconds)
-                now_dt = datetime.now(timezone.utc) if anchor_at.tzinfo else datetime.now()
-                wait_time = (post_time_needed - now_dt).total_seconds()
-                if wait_time > 0:
-                    time.sleep(min(wait_time, 8.0))
-
+                post=self._post_window(conn,job)
                 buf = self.get_buffer(camera_id)
-                selected_frames = buf.get_frames_in_range(anchor_at, self.pre_seconds, self.post_seconds)
+                selected_frames = buf.get_frames_in_range(anchor_at, self.pre_seconds, post)
 
                 if not selected_frames:
                     self._update_db_failed_conn(conn, event_id, "No frames found in camera circular buffer for target time range.")
                     continue
 
-                date_str = anchor_at.strftime("%Y-%m-%d")
                 evt = job["event_type"]
-                filename = uuid.uuid4().hex + ".mp4"
-                relative_clip_path = os.path.join(self.clips_dir, camera_id, date_str, filename)
+                relative_clip_path=self.clip_path(camera_id,anchor_at,event_id)
                 abs_clip_path = os.path.abspath(relative_clip_path)
                 metadata = {
                     "camera_id": camera_id,
@@ -210,8 +255,8 @@ class ClipManager:
                 # Success
                 self._update_db_success_conn(conn, event_id, relative_clip_path)
             except Exception as e:
-                logger.error("Encoding error for event_id %s: %s", job.get("event_id"), e, exc_info=True)
-                self._update_db_failed_conn(conn, job.get("event_id", ""), f"FFmpeg compilation error: {e}")
+                logger.error("clip_encoding_failed error=%s", type(e).__name__)
+                self._update_db_failed_conn(conn, job.get("event_id", ""), f"FFmpeg compilation error: {type(e).__name__}")
             finally:
                 with self.stats_lock:
                     self.pending_jobs_count = max(0, self.pending_jobs_count - 1)
@@ -236,17 +281,7 @@ class ClipManager:
     def _update_db_failed(self, event_id: str, error_msg: str) -> None:
         try:
             with sqlite3.connect(self.db_path, timeout=10) as conn:
-                conn.execute(
-                    """
-                    UPDATE hotel_vehicle_events 
-                    SET clip_status='FAILED', clip_error=?, review_required=1,
-                        notes = CASE WHEN notes = '' THEN 'clip fallido; ' || ?
-                                     ELSE notes || '; clip fallido; ' || ? END
-                    WHERE event_id=?
-                    """,
-                    (error_msg, error_msg, error_msg, event_id)
-                )
-                conn.commit()
+                self._update_db_failed_conn(conn,event_id,error_msg)
         except Exception as e:
             logger.warning("Failed to update failed status for event %s: %s", event_id, e)
 
@@ -262,6 +297,8 @@ class ClipManager:
                 """,
                 (error_msg, error_msg, error_msg, event_id)
             )
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE name='visit_cases'").fetchone():
+                conn.execute("UPDATE visit_cases SET review=1 WHERE id=?", (event_id,))
             conn.commit()
         except Exception as e:
             logger.warning("Failed to update failed status with connection for event %s: %s", event_id, e)
