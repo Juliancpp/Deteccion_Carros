@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS visit_cases (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK(exceptional_reason IS NULL OR kind='entry')
 );
+CREATE INDEX IF NOT EXISTS visit_timeline ON visit_cases(instant DESC,id);
 CREATE INDEX IF NOT EXISTS visit_window ON visit_cases(kind,instant);
 CREATE TABLE IF NOT EXISTS visit_links (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
