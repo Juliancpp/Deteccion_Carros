@@ -10,6 +10,7 @@ import threading
 import sqlite3
 from datetime import datetime, timezone, timedelta
 import numpy as np
+import cv2
 
 from app.media.clip_buffer import CameraClipBuffer
 from app.media.clip_encoder import encode_clip, is_ffmpeg_available
@@ -66,10 +67,10 @@ class ClipManager:
                 )
             return self.buffers[camera_id]
 
-    def add_frame(self, camera_id: str, captured_at: datetime, sequence: int, frame: np.ndarray) -> bool:
+    def add_frame(self, camera_id: str, captured_at: datetime, sequence: int, frame: np.ndarray, session_id: str = "") -> bool:
         """Pushes a frame to the corresponding camera circular buffer."""
         buf = self.get_buffer(camera_id)
-        return buf.add_frame(captured_at, sequence, frame)
+        return buf.add_frame(captured_at, sequence, frame, session_id)
 
     def start(self) -> None:
         """Starts the background worker thread."""
@@ -93,8 +94,11 @@ class ClipManager:
         if self._thread:
             # Wait for thread termination
             self._thread.join(timeout=15.0 if drain else 2.0)
-            self._running = False
-            logger.info("ClipManager worker thread stopped.")
+            self._running = self._thread.is_alive()
+            if self._running:
+                logger.warning("clip_shutdown_timeout")
+            else:
+                logger.info("ClipManager worker thread stopped.")
 
     def request_clip(
         self,
@@ -104,7 +108,8 @@ class ClipManager:
         event_type: str,
         plate: str | None,
         room_number: int | None,
-        track_id: int
+        track_id: int,
+        session_id: str = "",
     ) -> bool:
         """
         Submits a clip compilation request.
@@ -118,6 +123,7 @@ class ClipManager:
             "plate": plate,
             "room_number": room_number,
             "track_id": track_id,
+            "session_id": session_id,
             "requested_at": time.monotonic()
         }
 
@@ -161,10 +167,23 @@ class ClipManager:
             for key, cam, at in conn.execute(
                 "SELECT event_id,camera_id,occurred_at FROM hotel_vehicle_events WHERE clip_status='PENDING'"
             ).fetchall():
-                path = self.clip_path(cam, datetime.fromisoformat(at), key)
+                try:
+                    if cam not in {"A1", "A5"}:
+                        raise ValueError
+                    path = self.clip_path(cam, datetime.fromisoformat(at), key)
+                except (TypeError, ValueError):
+                    self._update_db_failed_conn(conn, key, "Metadatos de clip inválidos")
+                    continue
                 for unfinished in Path(path).parent.glob("." + Path(path).name + ".*.tmp.mp4"):
                     unfinished.unlink(missing_ok=True)
-                if os.path.isfile(path) and os.path.getsize(path) > 0:
+                valid = False
+                if os.path.isfile(path):
+                    capture = cv2.VideoCapture(path)
+                    try:
+                        valid = capture.isOpened() and capture.read()[0]
+                    finally:
+                        capture.release()
+                if valid:
                     self._update_db_success_conn(conn, key, path)
                 else:
                     self._update_db_failed_conn(
@@ -226,7 +245,7 @@ class ClipManager:
 
                 post=self._post_window(conn,job)
                 buf = self.get_buffer(camera_id)
-                selected_frames = buf.get_frames_in_range(anchor_at, self.pre_seconds, post)
+                selected_frames = buf.get_frames_in_range(anchor_at, self.pre_seconds, post, job["session_id"])
 
                 if not selected_frames:
                     self._update_db_failed_conn(conn, event_id, "No frames found in camera circular buffer for target time range.")

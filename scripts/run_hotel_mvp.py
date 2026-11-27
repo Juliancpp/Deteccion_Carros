@@ -161,7 +161,8 @@ def main() -> int:
                                 camera_id=camera.camera_id,
                                 captured_at=result.captured_at,
                                 sequence=result.source_sequence,
-                                frame=result.raw_frame
+                                frame=result.raw_frame,
+                                session_id=result.session_id,
                             )
                         except Exception as exc:
                             print(f"[RUNNER] Clip buffer fallo en {camera.camera_id}: {exc}")
@@ -226,14 +227,15 @@ def main() -> int:
         consumer.stop(drain=True)
         if clip_manager is not None:
             clip_manager.stop(drain=True)
-        if scheduler_ok and not consumer.is_running:
+        clips_stopped = clip_manager is None or not clip_manager.is_alive()
+        if scheduler_ok and not consumer.is_running and clips_stopped:
             inbox.close()
         if geometry_store and scheduler_ok:
             geometry_store.close()
         streams_ok = _stop_streams(coordinator)
         coordinator.contexts.clear()
         
-        if not scheduler_ok or not streams_ok or consumer.is_running:
+        if not scheduler_ok or not streams_ok or consumer.is_running or not clips_stopped:
             exit_code = 1
 
         # Write stopped status JSON

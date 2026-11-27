@@ -218,7 +218,7 @@ class MultiCameraEventConsumer:
 
         if self._thread:
             # Join con un timeout prudente para evitar bloqueos eternos
-            self._thread.join(timeout=10.0 if drain else 2.0)
+            self._thread.join(timeout=45.0 if drain else 2.0)
             self._running = self._thread.is_alive()
             if self._running:
                 logger.warning("consumer_shutdown_timeout")
@@ -329,7 +329,7 @@ class MultiCameraEventConsumer:
                 # - El track está finalizado por el analizador
                 # - La decisión de habitación ya es firme (CONFIRMADA o PROBABLE)
                 # - Ha expirado el tiempo de espera (room_timeout)
-                if is_finalized or room_status in ("CONFIRMADA", "PROBABLE") or elapsed >= self.room_timeout:
+                if stop_set or is_finalized or room_status in ("CONFIRMADA", "PROBABLE") or elapsed >= self.room_timeout:
                     resolved_list.append(pending)
                     self._process_candidate_safely(cand, track_result)
                     self._mark_queue_task_done()
@@ -454,8 +454,11 @@ class MultiCameraEventConsumer:
                 room_confidence = 0.0
                 room_status = "NO_DETERMINADA"
 
-            if candidate.geometry_gate:
-                movement = candidate.direction
+            crossing_movement = {"ENTRADA": "INWARD", "SALIDA": "OUTWARD"}.get(
+                candidate.direction, candidate.direction
+            )
+            if candidate.geometry_gate or track_result is None or movement == "UNKNOWN":
+                movement = crossing_movement
                 movement_confidence = 1.0
 
             # Get logical track ID and linked track IDs from analyzer's linker
@@ -647,7 +650,8 @@ class MultiCameraEventConsumer:
                                 event_type=event_type,
                                 plate=plate_text,
                                 room_number=room_number,
-                                track_id=logical_id
+                                track_id=logical_id,
+                                session_id=candidate.session_id,
                             )
                         except Exception as clip_exc:
                             with self._lock:

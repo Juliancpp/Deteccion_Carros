@@ -107,7 +107,14 @@ async def private_responses(request, call_next):
 
 
 # Initialize DB managers
-db = DatabaseManager()
+# Historical mirror is optional for the canonical dashboard. Open it on first use.
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def legacy_database(path):
+    return DatabaseManager(db_path=path)
+
 
 # Static mounts
 WEB_DIR = Path(config.BASE_DIR) / "web"
@@ -196,20 +203,20 @@ def health():
 @app.get("/api/events")
 def get_events(authenticated: bool = Depends(check_auth)):
     """Devuelve los últimos eventos de la base tradicional."""
-    return {"events": _events_with_image_urls(db.get_events(limit=50))}
+    return {"events": _events_with_image_urls(legacy_database(config.DATABASE_PATH).get_events(limit=50))}
 
 
 @app.get("/api/events/{limit}")
 def get_events_limit(limit: int, authenticated: bool = Depends(check_auth)):
     """Devuelve los últimos N eventos de la base tradicional."""
     safe_limit = max(1, min(limit, 500))
-    return {"events": _events_with_image_urls(db.get_events(limit=safe_limit))}
+    return {"events": _events_with_image_urls(legacy_database(config.DATABASE_PATH).get_events(limit=safe_limit))}
 
 
 @app.get("/api/stats")
 def get_stats(authenticated: bool = Depends(check_auth)):
     """Devuelve métricas del día y distribución por hora."""
-    events = db.get_events(limit=5000)
+    events = legacy_database(config.DATABASE_PATH).get_events(limit=5000)
     today = datetime.now().date()
     today_events = [
         event for event in events if datetime.fromisoformat(event["fecha_hora"]).date() == today

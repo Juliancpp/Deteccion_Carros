@@ -26,7 +26,7 @@ class CameraClipBuffer:
         self.lock = threading.Lock()
         self.last_inserted_mono_time = 0.0
 
-    def add_frame(self, captured_at: datetime, sequence: int, frame: np.ndarray) -> bool:
+    def add_frame(self, captured_at: datetime, sequence: int, frame: np.ndarray, session_id: str = "") -> bool:
         """
         Adds a frame copy to the circular queue if rate limiting permits.
         Rate-limited to 5 FPS (i.e. at least 1/5 seconds = 0.2s interval).
@@ -51,11 +51,12 @@ class CameraClipBuffer:
                 "mono_time": now,
                 "captured_at": captured_at,
                 "sequence": sequence,
+                "session_id": session_id,
                 "frame": frame_copy
             })
         return True
 
-    def get_frames_in_range(self, anchor_at: datetime, pre_seconds: float, post_seconds: float) -> list[dict]:
+    def get_frames_in_range(self, anchor_at: datetime, pre_seconds: float, post_seconds: float, session_id: str = "") -> list[dict]:
         """
         Extracts frames within [anchor_at - pre_seconds, anchor_at + post_seconds].
         Handles timezone differences dynamically.
@@ -74,7 +75,7 @@ class CameraClipBuffer:
                 elif item_at.tzinfo is None and t_start.tzinfo is not None:
                     item_at = item_at.replace(tzinfo=timezone.utc)
                 
-                if t_start <= item_at <= t_end:
+                if item["session_id"] == session_id and t_start <= item_at <= t_end:
                     selected.append(item)
         return selected
 
