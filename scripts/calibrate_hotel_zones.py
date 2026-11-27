@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
-import stat
 import sys
 import time
 from dataclasses import dataclass
@@ -15,6 +13,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from app.runtime import write_private_bytes
 from app.settings import load_settings
 from app.video.rtsp_stream import RTSPStream
 
@@ -358,8 +357,8 @@ def write_env_layout(layout: HotelLayout, env_path: Path | None = None, backup_p
     env_path = env_path or PROJECT_ROOT / ".env"
     if not env_path.exists():
         raise FileNotFoundError(".env no existe")
-    backup = backup_path or PROJECT_ROOT / ".env.backup_hotel_phase1"
-    shutil.copy2(env_path, backup)
+    backup = backup_path or env_path.with_name(".env.backup_hotel_phase1")
+    write_private_bytes(backup, env_path.read_bytes())
 
     prefix = f"CAMERA_{layout.camera_id}"
     updates = {
@@ -384,8 +383,7 @@ def write_env_layout(layout: HotelLayout, env_path: Path | None = None, backup_p
     for key, value in updates.items():
         if key not in seen:
             output.append(f"{key}={value}")
-    env_path.write_text("\n".join(output) + "\n", encoding="utf-8")
-    os.chmod(env_path, stat.S_IRUSR | stat.S_IWUSR)
+    write_private_bytes(env_path, ("\n".join(output) + "\n").encode("utf-8"))
     return list(updates)
 
 

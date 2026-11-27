@@ -33,7 +33,7 @@ def atomic_write_json(path: str | Path, payload: dict[str, Any]) -> None:
 
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    _atomic_bytes(target, json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8"))
+    write_private_bytes(target, json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8"))
 
 
 def atomic_write_jpeg(path: str | Path, frame: np.ndarray, quality: int = 85) -> bool:
@@ -44,11 +44,11 @@ def atomic_write_jpeg(path: str | Path, frame: np.ndarray, quality: int = 85) ->
     ok, data = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, int(quality)])
     if not ok or data is None or data.size == 0:
         return False
-    _atomic_bytes(target,data)
+    write_private_bytes(target,data)
     return True
 
 
-def _atomic_bytes(target, data):
+def write_private_bytes(target: Path, data: bytes) -> None:
     fd, tmp = tempfile.mkstemp(dir=target.parent, suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as handle:

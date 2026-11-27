@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
-import stat
 import sys
 import time
 from datetime import datetime
@@ -15,6 +13,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from app.runtime import write_private_bytes
 from app.line_detector import VirtualLineDetector
 from app.settings import CameraSettings, SettingsError, load_settings
 from app.video.rtsp_stream import RTSPStream
@@ -223,7 +222,7 @@ def _print_env_block(camera: CameraSettings, start: tuple[float, float], end: tu
 
 def _update_env_file(env_path: Path, updates: dict[str, str]) -> None:
     backup_path = env_path.with_name(".env.backup_line_calibration")
-    shutil.copy2(env_path, backup_path)
+    write_private_bytes(backup_path, env_path.read_bytes())
     lines = env_path.read_text(encoding="utf-8").splitlines()
     seen: set[str] = set()
     new_lines = []
@@ -237,8 +236,7 @@ def _update_env_file(env_path: Path, updates: dict[str, str]) -> None:
     for key, value in updates.items():
         if key not in seen:
             new_lines.append(f"{key}={value}")
-    env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
-    os.chmod(env_path, stat.S_IRUSR | stat.S_IWUSR)
+    write_private_bytes(env_path, ("\n".join(new_lines) + "\n").encode("utf-8"))
 
 
 if __name__ == "__main__":
