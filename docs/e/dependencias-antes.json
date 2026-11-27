@@ -1,0 +1,61 @@
+{
+  "archive_sha256": "e91cee19bf60b28a17eee9e8d2cf1b25dd2018ef9b58af050ef3e87c1ef620e0",
+  "packages": 78,
+  "active_advisories_scanned": 26467,
+  "matches": {
+    "setuptools": [
+      {
+        "id": "GHSA-5rjg-fvgr-3xxf",
+        "aliases": [
+          "BIT-setuptools-2025-47273",
+          "CVE-2025-47273",
+          "PYSEC-2025-49"
+        ],
+        "summary": "setuptools has a path traversal vulnerability in PackageIndex.download that leads to Arbitrary File Write"
+      },
+      {
+        "id": "GHSA-h35f-9h28-mq5c",
+        "aliases": [
+          "BIT-setuptools-2026-59890",
+          "CVE-2026-59890",
+          "PYSEC-2026-3447"
+        ],
+        "summary": "setuptools: MANIFEST.in exclusion bypass in sdist via Unicode normalization collision (NFC/NFD) on macOS APFS/HFS+"
+      },
+      {
+        "id": "GHSA-xmj3-9gf7-h52w",
+        "aliases": [],
+        "summary": "setuptools: Windows path escape via namespace_packages.txt during legacy wheel installation  Description"
+      },
+      {
+        "id": "PYSEC-2025-49",
+        "aliases": [
+          "BIT-setuptools-2025-47273",
+          "CVE-2025-47273",
+          "GHSA-5rjg-fvgr-3xxf"
+        ],
+        "summary": ""
+      },
+      {
+        "id": "PYSEC-2026-3447",
+        "aliases": [
+          "BIT-setuptools-2026-59890",
+          "CVE-2026-59890",
+          "GHSA-h35f-9h28-mq5c"
+        ],
+        "summary": ""
+      }
+    ]
+  },
+  "manual_review": [
+    "PYSEC-2025-189",
+    "PYSEC-2025-190",
+    "PYSEC-2025-192",
+    "PYSEC-2025-193",
+    "PYSEC-2025-194",
+    "PYSEC-2025-195",
+    "PYSEC-2025-196",
+    "PYSEC-2025-197",
+    "PYSEC-2025-210"
+  ]
+}
