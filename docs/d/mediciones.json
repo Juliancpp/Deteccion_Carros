@@ -1,0 +1,1220 @@
+{
+  "before": {
+    "video_sha256": "4a4f00da283781c89fdef525eeae99ed8c72167de2b73bf4e82a9b8cfbae6378",
+    "weights_sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+    "runs": [
+      {
+        "target": 3,
+        "wall_s": 8.004096441999991,
+        "cpu_s": 10.120836015,
+        "rss_peak_mib": 565.76171875,
+        "queue": 0,
+        "stages_ms": {
+          "A1_tracking": {
+            "n": 22,
+            "p50": 0.304,
+            "p95": 0.496
+          },
+          "_process_crossings": {
+            "n": 44,
+            "p50": 0.011,
+            "p95": 0.017
+          },
+          "_annotate_frame": {
+            "n": 44,
+            "p50": 0.508,
+            "p95": 0.704
+          },
+          "A5_tracking": {
+            "n": 22,
+            "p50": 0.345,
+            "p95": 0.471
+          }
+        },
+        "cameras": {
+          "A1": {
+            "capture_fps": 29.846457042457445,
+            "inference_fps": 2.748592568745066,
+            "processed_fps": 2.748592568745066,
+            "skipped": 206,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 22,
+              "p50": 21.183,
+              "p95": 36.672
+            }
+          },
+          "A5": {
+            "capture_fps": 29.887971052085913,
+            "inference_fps": 2.748592568745066,
+            "processed_fps": 2.748592568745066,
+            "skipped": 206,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 22,
+              "p50": 19.711,
+              "p95": 23.982
+            }
+          }
+        }
+      },
+      {
+        "target": 4,
+        "wall_s": 8.00276666800005,
+        "cpu_s": 13.737406154,
+        "rss_peak_mib": 589.68359375,
+        "queue": 0,
+        "stages_ms": {
+          "A1_tracking": {
+            "n": 29,
+            "p50": 0.397,
+            "p95": 0.59
+          },
+          "_process_crossings": {
+            "n": 58,
+            "p50": 0.01,
+            "p95": 0.013
+          },
+          "_annotate_frame": {
+            "n": 58,
+            "p50": 0.524,
+            "p95": 0.719
+          },
+          "A5_tracking": {
+            "n": 29,
+            "p50": 0.367,
+            "p95": 0.545
+          }
+        },
+        "cameras": {
+          "A1": {
+            "capture_fps": 29.817003640877733,
+            "inference_fps": 3.6237467869655275,
+            "processed_fps": 3.6237467869655275,
+            "skipped": 205,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 29,
+              "p50": 22.572,
+              "p95": 31.48
+            }
+          },
+          "A5": {
+            "capture_fps": 29.84906304573421,
+            "inference_fps": 3.6237467869655275,
+            "processed_fps": 3.6237467869655275,
+            "skipped": 205,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 29,
+              "p50": 21.772,
+              "p95": 27.49
+            }
+          }
+        }
+      },
+      {
+        "target": 5,
+        "wall_s": 8.00218749399994,
+        "cpu_s": 15.456489540999996,
+        "rss_peak_mib": 607.4296875,
+        "queue": 0,
+        "stages_ms": {
+          "A1_tracking": {
+            "n": 36,
+            "p50": 0.354,
+            "p95": 0.521
+          },
+          "_process_crossings": {
+            "n": 72,
+            "p50": 0.01,
+            "p95": 0.012
+          },
+          "_annotate_frame": {
+            "n": 72,
+            "p50": 0.536,
+            "p95": 0.763
+          },
+          "A5_tracking": {
+            "n": 36,
+            "p50": 0.368,
+            "p95": 0.505
+          }
+        },
+        "cameras": {
+          "A1": {
+            "capture_fps": 29.88510170784784,
+            "inference_fps": 4.498769870987513,
+            "processed_fps": 4.498769870987513,
+            "skipped": 200,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 36,
+              "p50": 19.828,
+              "p95": 28.952
+            }
+          },
+          "A5": {
+            "capture_fps": 29.889915533851404,
+            "inference_fps": 4.498769870987513,
+            "processed_fps": 4.498769870987513,
+            "skipped": 201,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 36,
+              "p50": 19.849,
+              "p95": 24.737
+            }
+          }
+        }
+      },
+      {
+        "target": 6,
+        "wall_s": 8.00097808999999,
+        "cpu_s": 18.21739015,
+        "rss_peak_mib": 649.609375,
+        "queue": 0,
+        "stages_ms": {
+          "A1_tracking": {
+            "n": 42,
+            "p50": 0.39,
+            "p95": 0.689
+          },
+          "_process_crossings": {
+            "n": 84,
+            "p50": 0.011,
+            "p95": 0.013
+          },
+          "_annotate_frame": {
+            "n": 84,
+            "p50": 0.517,
+            "p95": 0.598
+          },
+          "A5_tracking": {
+            "n": 42,
+            "p50": 0.382,
+            "p95": 0.486
+          }
+        },
+        "cameras": {
+          "A1": {
+            "capture_fps": 29.866491274152832,
+            "inference_fps": 5.249358206903933,
+            "processed_fps": 5.249358206903933,
+            "skipped": 195,
+            "tracks": 2,
+            "events": 0,
+            "inference_ms": {
+              "n": 42,
+              "p50": 21.481,
+              "p95": 26.879
+            }
+          },
+          "A5": {
+            "capture_fps": 29.95401702037818,
+            "inference_fps": 5.249358206903933,
+            "processed_fps": 5.249358206903933,
+            "skipped": 196,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 42,
+              "p50": 20.708,
+              "p95": 25.716
+            }
+          }
+        }
+      }
+    ]
+  },
+  "after": {
+    "video_sha256": "4a4f00da283781c89fdef525eeae99ed8c72167de2b73bf4e82a9b8cfbae6378",
+    "weights_sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+    "runs": [
+      {
+        "target": 3,
+        "wall_s": 8.004973163000045,
+        "cpu_s": 11.687527051,
+        "rss_peak_mib": 566.9921875,
+        "queue": 0,
+        "stages_ms": {
+          "A1_tracking": {
+            "n": 24,
+            "p50": 0.333,
+            "p95": 0.494
+          },
+          "_process_crossings": {
+            "n": 48,
+            "p50": 0.011,
+            "p95": 0.014
+          },
+          "_annotate_frame": {
+            "n": 48,
+            "p50": 0.488,
+            "p95": 0.643
+          },
+          "A5_tracking": {
+            "n": 24,
+            "p50": 0.358,
+            "p95": 0.522
+          }
+        },
+        "cameras": {
+          "A1": {
+            "capture_fps": 29.884962566668495,
+            "inference_fps": 2.998136222483656,
+            "processed_fps": 2.998136222483656,
+            "skipped": 207,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 24,
+              "p50": 22.103,
+              "p95": 32.526
+            }
+          },
+          "A5": {
+            "capture_fps": 29.887598431254244,
+            "inference_fps": 2.998136222483656,
+            "processed_fps": 2.998136222483656,
+            "skipped": 208,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 24,
+              "p50": 20.44,
+              "p95": 28.75
+            }
+          }
+        }
+      },
+      {
+        "target": 4,
+        "wall_s": 8.001910602999942,
+        "cpu_s": 14.632221889,
+        "rss_peak_mib": 588.80859375,
+        "queue": 0,
+        "stages_ms": {
+          "A1_tracking": {
+            "n": 32,
+            "p50": 0.37,
+            "p95": 0.472
+          },
+          "_process_crossings": {
+            "n": 64,
+            "p50": 0.01,
+            "p95": 0.012
+          },
+          "_annotate_frame": {
+            "n": 64,
+            "p50": 0.498,
+            "p95": 0.772
+          },
+          "A5_tracking": {
+            "n": 32,
+            "p50": 0.363,
+            "p95": 0.501
+          }
+        },
+        "cameras": {
+          "A1": {
+            "capture_fps": 29.886905363343153,
+            "inference_fps": 3.999044926595793,
+            "processed_fps": 3.999044926595793,
+            "skipped": 202,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 32,
+              "p50": 21.729,
+              "p95": 28.92
+            }
+          },
+          "A5": {
+            "capture_fps": 29.86816686545247,
+            "inference_fps": 3.999044926595793,
+            "processed_fps": 3.999044926595793,
+            "skipped": 203,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 32,
+              "p50": 20.548,
+              "p95": 25.45
+            }
+          }
+        }
+      },
+      {
+        "target": 5,
+        "wall_s": 8.001018485000031,
+        "cpu_s": 17.388388839000005,
+        "rss_peak_mib": 636.9453125,
+        "queue": 0,
+        "stages_ms": {
+          "A1_tracking": {
+            "n": 40,
+            "p50": 0.331,
+            "p95": 0.575
+          },
+          "_process_crossings": {
+            "n": 80,
+            "p50": 0.011,
+            "p95": 0.057
+          },
+          "_annotate_frame": {
+            "n": 80,
+            "p50": 0.488,
+            "p95": 0.78
+          },
+          "A5_tracking": {
+            "n": 40,
+            "p50": 0.476,
+            "p95": 0.843
+          }
+        },
+        "cameras": {
+          "A1": {
+            "capture_fps": 29.895633323494884,
+            "inference_fps": 4.999363527904641,
+            "processed_fps": 4.999363527904641,
+            "skipped": 196,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 40,
+              "p50": 21.804,
+              "p95": 28.627
+            }
+          },
+          "A5": {
+            "capture_fps": 29.90266172170777,
+            "inference_fps": 4.999363527904641,
+            "processed_fps": 4.999363527904641,
+            "skipped": 197,
+            "tracks": 2,
+            "events": 0,
+            "inference_ms": {
+              "n": 40,
+              "p50": 19.857,
+              "p95": 26.0
+            }
+          }
+        }
+      },
+      {
+        "target": 6,
+        "wall_s": 8.000375357999928,
+        "cpu_s": 20.028019442999998,
+        "rss_peak_mib": 670.48046875,
+        "queue": 0,
+        "stages_ms": {
+          "A1_tracking": {
+            "n": 48,
+            "p50": 0.487,
+            "p95": 0.704
+          },
+          "_process_crossings": {
+            "n": 95,
+            "p50": 0.012,
+            "p95": 0.058
+          },
+          "_annotate_frame": {
+            "n": 95,
+            "p50": 0.522,
+            "p95": 0.684
+          },
+          "A5_tracking": {
+            "n": 47,
+            "p50": 0.39,
+            "p95": 0.667
+          }
+        },
+        "cameras": {
+          "A1": {
+            "capture_fps": 29.858377719628276,
+            "inference_fps": 5.999718494708212,
+            "processed_fps": 5.999718494708212,
+            "skipped": 190,
+            "tracks": 2,
+            "events": 0,
+            "inference_ms": {
+              "n": 48,
+              "p50": 20.319,
+              "p95": 28.14
+            }
+          },
+          "A5": {
+            "capture_fps": 29.860197213175958,
+            "inference_fps": 5.874724359401791,
+            "processed_fps": 5.874724359401791,
+            "skipped": 187,
+            "tracks": 1,
+            "events": 0,
+            "inference_ms": {
+              "n": 47,
+              "p50": 19.667,
+              "p95": 25.946
+            }
+          }
+        }
+      }
+    ]
+  },
+  "micro-before": {
+    "track_churn": {
+      "rss_mib": [
+        368.27,
+        434.38,
+        500.54,
+        566.75
+      ],
+      "tracks": 400,
+      "finalized": 399,
+      "retained_frame_bytes": 275788800
+    },
+    "snapshot": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.379,
+        "p95": 0.413,
+        "p99": 0.501
+      },
+      "cpu_s": 0.03867054000000003
+    },
+    "clip_failure": "FFmpeg pipe closed while writing frames.",
+    "decode": {
+      "wall_ms": {
+        "n": 150,
+        "p50": 0.268,
+        "p95": 0.615,
+        "p99": 3.413
+      },
+      "cpu_s": 0.4337639419999997
+    },
+    "events": 5768,
+    "history_page": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 22.23,
+        "p95": 23.306,
+        "p99": 23.521
+      },
+      "cpu_s": 2.2208061379999995
+    },
+    "indicators": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 5.951,
+        "p95": 6.185,
+        "p99": 6.252
+      },
+      "cpu_s": 0.594481053
+    },
+    "sqlite_commit": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.057,
+        "p95": 0.081,
+        "p99": 0.094
+      },
+      "cpu_s": 0.006214304000000226
+    },
+    "sqlite": {
+      "mode": "delete",
+      "size": 3563520,
+      "integrity": "ok",
+      "fk": 0
+    }
+  },
+  "micro-after": {
+    "track_churn": {
+      "rss_mib": [
+        304.74,
+        304.81,
+        304.81,
+        304.81
+      ],
+      "tracks": 4,
+      "finalized": 3,
+      "retained_frame_bytes": 0
+    },
+    "snapshot": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.38,
+        "p95": 0.404,
+        "p99": 0.441
+      },
+      "cpu_s": 0.038635231000000214
+    },
+    "clip_55_frames": {
+      "wall_ms": {
+        "n": 3,
+        "p50": 239.316
+      },
+      "cpu_s": 0.19070528499999995
+    },
+    "clip_bytes": 16147,
+    "decode": {
+      "wall_ms": {
+        "n": 150,
+        "p50": 0.235,
+        "p95": 0.59,
+        "p99": 3.074
+      },
+      "cpu_s": 0.410275484
+    },
+    "events": 5768,
+    "history_page": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.238,
+        "p95": 0.268,
+        "p99": 0.29
+      },
+      "cpu_s": 0.024532433000000076
+    },
+    "indicators": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 5.934,
+        "p95": 6.217,
+        "p99": 6.317
+      },
+      "cpu_s": 0.594321892
+    },
+    "sqlite_commit": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.056,
+        "p95": 0.101,
+        "p99": 0.121
+      },
+      "cpu_s": 0.006496912999999438
+    },
+    "sqlite": {
+      "mode": "delete",
+      "size": 3727360,
+      "integrity": "ok",
+      "fk": 0
+    }
+  },
+  "stages": {
+    "track_churn": {
+      "rss_mib": [
+        303.64,
+        303.65,
+        303.66,
+        303.73
+      ],
+      "tracks": 4,
+      "finalized": 3,
+      "retained_frame_bytes": 0
+    },
+    "snapshot": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.379,
+        "p95": 0.415,
+        "p99": 0.457
+      },
+      "cpu_s": 0.03864808999999969
+    },
+    "clip_55_frames": {
+      "wall_ms": {
+        "n": 3,
+        "p50": 229.365
+      },
+      "cpu_s": 0.1927558140000003
+    },
+    "encoder_child_cpu_s": 1.001016,
+    "clip_bytes": 16143,
+    "decode": {
+      "wall_ms": {
+        "n": 150,
+        "p50": 0.284,
+        "p95": 0.563,
+        "p99": 3.342
+      },
+      "cpu_s": 0.44541499500000015
+    },
+    "events": 5768,
+    "history_page": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.234,
+        "p95": 0.257,
+        "p99": 0.264
+      },
+      "cpu_s": 0.024134833000000633
+    },
+    "indicators": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 6.101,
+        "p95": 6.261,
+        "p99": 6.355
+      },
+      "cpu_s": 0.6081682800000001
+    },
+    "sqlite_commit": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.056,
+        "p95": 0.062,
+        "p99": 0.071
+      },
+      "cpu_s": 0.005843773000000496
+    },
+    "sqlite": {
+      "mode": "delete",
+      "size": 3727360,
+      "integrity": "ok",
+      "fk": 0
+    },
+    "ocr_synthetic": {
+      "crops": 3,
+      "engine_calls": 9,
+      "errors": 0,
+      "locate_ms": 20.601576999979443,
+      "preprocess_ms": 21.078161999867007,
+      "engine_ms": 1630.6237370001782,
+      "engine_status": "OK",
+      "wall_s": 1.6723381570000129,
+      "cpu_s": 3.1179034009999995
+    }
+  },
+  "threads2": {
+    "threads": 2,
+    "size": 480,
+    "video_sha256": "4a4f00da283781c89fdef525eeae99ed8c72167de2b73bf4e82a9b8cfbae6378",
+    "weights_sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+    "runs": [
+      {
+        "target": 5,
+        "wall_s": 8.003028463999954,
+        "cpu_s": 6.878695789000001,
+        "rss_peak_mib": 574.5234375,
+        "queue": 0,
+        "stages_ms": {
+          "yolo_preprocess": {
+            "n": 80,
+            "p50": 0.648,
+            "p95": 0.939
+          },
+          "yolo_inference": {
+            "n": 80,
+            "p50": 24.942,
+            "p95": 36.489
+          },
+          "yolo_postprocess": {
+            "n": 80,
+            "p50": 0.418,
+            "p95": 0.554
+          },
+          "A1_tracking": {
+            "n": 40,
+            "p50": 0.357,
+            "p95": 0.482
+          },
+          "_process_crossings": {
+            "n": 80,
+            "p50": 0.009,
+            "p95": 0.012
+          },
+          "_annotate_frame": {
+            "n": 80,
+            "p50": 0.483,
+            "p95": 0.891
+          },
+          "A5_tracking": {
+            "n": 40,
+            "p50": 0.339,
+            "p95": 0.456
+          }
+        },
+        "cameras": {
+          "A1": {
+            "capture_fps": 29.842472270427788,
+            "inference_fps": 4.99810792625968,
+            "processed_fps": 4.99810792625968,
+            "skipped": 196,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 40,
+              "p50": 26.946,
+              "p95": 39.383
+            }
+          },
+          "A5": {
+            "capture_fps": 29.86723565741794,
+            "inference_fps": 4.99810792625968,
+            "processed_fps": 4.99810792625968,
+            "skipped": 198,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 40,
+              "p50": 25.948,
+              "p95": 32.731
+            }
+          }
+        }
+      }
+    ]
+  },
+  "size640": {
+    "threads": 2,
+    "size": 640,
+    "video_sha256": "4a4f00da283781c89fdef525eeae99ed8c72167de2b73bf4e82a9b8cfbae6378",
+    "weights_sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+    "runs": [
+      {
+        "target": 5,
+        "wall_s": 8.000096940000049,
+        "cpu_s": 9.968288882,
+        "rss_peak_mib": 593.7265625,
+        "queue": 0,
+        "stages_ms": {
+          "yolo_preprocess": {
+            "n": 79,
+            "p50": 1.156,
+            "p95": 1.723
+          },
+          "yolo_inference": {
+            "n": 79,
+            "p50": 44.163,
+            "p95": 57.815
+          },
+          "yolo_postprocess": {
+            "n": 79,
+            "p50": 0.467,
+            "p95": 0.643
+          },
+          "A1_tracking": {
+            "n": 40,
+            "p50": 0.423,
+            "p95": 0.523
+          },
+          "_process_crossings": {
+            "n": 79,
+            "p50": 0.01,
+            "p95": 0.016
+          },
+          "_annotate_frame": {
+            "n": 79,
+            "p50": 0.448,
+            "p95": 0.627
+          },
+          "A5_tracking": {
+            "n": 39,
+            "p50": 0.39,
+            "p95": 0.669
+          }
+        },
+        "cameras": {
+          "A1": {
+            "capture_fps": 29.898797406135216,
+            "inference_fps": 4.99993941323413,
+            "processed_fps": 4.99993941323413,
+            "skipped": 197,
+            "tracks": 0,
+            "events": 0,
+            "inference_ms": {
+              "n": 40,
+              "p50": 47.667,
+              "p95": 64.171
+            }
+          },
+          "A5": {
+            "capture_fps": 29.896830563483867,
+            "inference_fps": 4.8749409279032765,
+            "processed_fps": 4.8749409279032765,
+            "skipped": 194,
+            "tracks": 2,
+            "events": 0,
+            "inference_ms": {
+              "n": 39,
+              "p50": 45.989,
+              "p95": 52.818
+            }
+          }
+        }
+      }
+    ]
+  },
+  "soak": {
+    "track_churn": {
+      "rss_mib": [
+        303.89,
+        303.89,
+        303.9,
+        303.97,
+        303.98,
+        303.99,
+        304.0,
+        304.0,
+        304.01,
+        304.02,
+        304.03,
+        304.04,
+        304.04,
+        304.05,
+        304.06,
+        304.07,
+        304.07,
+        304.08,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.09,
+        304.1
+      ],
+      "tracks": 4,
+      "finalized": 3,
+      "retained_frame_bytes": 0
+    },
+    "snapshot": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.393,
+        "p95": 0.423,
+        "p99": 0.447
+      },
+      "cpu_s": 0.039853831000000284
+    },
+    "clip_55_frames": {
+      "wall_ms": {
+        "n": 3,
+        "p50": 235.575
+      },
+      "cpu_s": 0.20119321100000054
+    },
+    "encoder_child_cpu_s": 1.0272100000000002,
+    "clip_bytes": 16169,
+    "decode": {
+      "wall_ms": {
+        "n": 150,
+        "p50": 0.289,
+        "p95": 0.618,
+        "p99": 2.887
+      },
+      "cpu_s": 0.44939409199999947
+    },
+    "events": 5768,
+    "history_page": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.238,
+        "p95": 0.254,
+        "p99": 0.28
+      },
+      "cpu_s": 0.0244634020000003
+    },
+    "indicators": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 5.976,
+        "p95": 6.181,
+        "p99": 6.231
+      },
+      "cpu_s": 0.5958139440000005
+    },
+    "sqlite_commit": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.057,
+        "p95": 0.064,
+        "p99": 0.072
+      },
+      "cpu_s": 0.00591257299999981
+    },
+    "sqlite": {
+      "mode": "delete",
+      "size": 3727360,
+      "integrity": "ok",
+      "fk": 0
+    },
+    "wal_commit": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.011,
+        "p95": 0.014,
+        "p99": 0.02
+      },
+      "cpu_s": 0.0015609709999999666
+    },
+    "wal_bytes_before_checkpoint": 412032,
+    "passive_checkpoint": [
+      0,
+      100,
+      100
+    ],
+    "integrity_after_checkpoint": "ok"
+  },
+  "queue-profile": {
+    "track_churn": {
+      "rss_mib": [
+        303.92,
+        303.93,
+        303.93,
+        304.0
+      ],
+      "tracks": 4,
+      "finalized": 3,
+      "retained_frame_bytes": 0
+    },
+    "snapshot": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.392,
+        "p95": 0.424,
+        "p99": 0.447
+      },
+      "cpu_s": 0.039922981000000135
+    },
+    "clip_55_frames": {
+      "wall_ms": {
+        "n": 3,
+        "p50": 232.437
+      },
+      "cpu_s": 0.18774763399999994
+    },
+    "encoder_child_cpu_s": 1.002835,
+    "clip_bytes": 16178,
+    "durable_publish_6_frames": {
+      "wall_ms": {
+        "n": 25,
+        "p50": 22.05,
+        "p95": 23.148
+      },
+      "cpu_s": 0.5455861750000004
+    },
+    "queue_peak_file_bytes": 233697280,
+    "durable_claim_ack": {
+      "wall_ms": {
+        "n": 25,
+        "p50": 53.364,
+        "p95": 54.807
+      },
+      "cpu_s": 1.334257451
+    },
+    "durable_final": {
+      "completed": 25
+    },
+    "decode": {
+      "wall_ms": {
+        "n": 150,
+        "p50": 0.259,
+        "p95": 0.628,
+        "p99": 3.161
+      },
+      "cpu_s": 0.4267763499999999
+    },
+    "events": 5768,
+    "history_page": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.239,
+        "p95": 0.255,
+        "p99": 0.273
+      },
+      "cpu_s": 0.024512423000000005
+    },
+    "indicators": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 5.997,
+        "p95": 6.091,
+        "p99": 6.133
+      },
+      "cpu_s": 0.595529752
+    },
+    "sqlite_commit": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.055,
+        "p95": 0.063,
+        "p99": 0.074
+      },
+      "cpu_s": 0.005779213999999477
+    },
+    "sqlite": {
+      "mode": "delete",
+      "size": 3727360,
+      "integrity": "ok",
+      "fk": 0
+    },
+    "wal_commit": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.011,
+        "p95": 0.014,
+        "p99": 0.019
+      },
+      "cpu_s": 0.0015544299999996625
+    },
+    "wal_bytes_before_checkpoint": 412032,
+    "passive_checkpoint": [
+      0,
+      100,
+      100
+    ],
+    "integrity_after_checkpoint": "ok"
+  },
+  "disk": {
+    "track_churn": {
+      "rss_mib": [
+        304.02,
+        304.02,
+        304.03,
+        304.1
+      ],
+      "tracks": 4,
+      "finalized": 3,
+      "retained_frame_bytes": 0
+    },
+    "snapshot": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 3.799,
+        "p95": 5.724,
+        "p99": 23.131
+      },
+      "cpu_s": 0.09221817599999982
+    },
+    "clip_55_frames": {
+      "wall_ms": {
+        "n": 3,
+        "p50": 245.073
+      },
+      "cpu_s": 0.1974111750000005
+    },
+    "encoder_child_cpu_s": 1.080636,
+    "clip_bytes": 16178,
+    "durable_publish_6_frames": {
+      "wall_ms": {
+        "n": 25,
+        "p50": 53.459,
+        "p95": 90.233
+      },
+      "cpu_s": 0.8387603870000007
+    },
+    "queue_peak_file_bytes": 233697280,
+    "durable_claim_ack": {
+      "wall_ms": {
+        "n": 25,
+        "p50": 259.264,
+        "p95": 328.548
+      },
+      "cpu_s": 3.3536089549999994
+    },
+    "durable_final": {
+      "completed": 25
+    },
+    "decode": {
+      "wall_ms": {
+        "n": 150,
+        "p50": 0.258,
+        "p95": 0.63,
+        "p99": 3.117
+      },
+      "cpu_s": 0.4285585439999995
+    },
+    "events": 5768,
+    "history_page": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 0.234,
+        "p95": 0.328,
+        "p99": 0.395
+      },
+      "cpu_s": 0.025049254000000687
+    },
+    "indicators": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 6.002,
+        "p95": 6.318,
+        "p99": 6.451
+      },
+      "cpu_s": 0.5996804349999998
+    },
+    "sqlite_commit": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 39.1,
+        "p95": 58.518,
+        "p99": 77.825
+      },
+      "cpu_s": 0.18814457300000065
+    },
+    "sqlite": {
+      "mode": "delete",
+      "size": 3727360,
+      "integrity": "ok",
+      "fk": 0
+    },
+    "wal_commit": {
+      "wall_ms": {
+        "n": 100,
+        "p50": 3.698,
+        "p95": 26.412,
+        "p99": 43.291
+      },
+      "cpu_s": 0.03934413300000017
+    },
+    "wal_bytes_before_checkpoint": 412032,
+    "passive_checkpoint": [
+      0,
+      100,
+      100
+    ],
+    "integrity_after_checkpoint": "ok"
+  }
+}
