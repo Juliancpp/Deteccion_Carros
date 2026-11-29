@@ -54,8 +54,8 @@ def selection(filters):
         source = "(SELECT *" + base + ") v"
     sql = f""" FROM (SELECT {anchor}.id,{anchor}.kind,{anchor}.instant,{anchor}.pending,
         v.entry_event_id,v.exit_event_id,v.entry_at,v.exit_at,v.association_id,v.association_origin,v.exceptional_reason,
-        {camera} camera_id, d.camera_id exit_camera,coalesce(v.plate_manual,v.plate) plate,
-        v.plate plate_original,v.plate_manual,v.plate_status,v.plate_confidence,{room} room_number,
+        {camera} camera_id, d.camera_id exit_camera,v.plate_effective plate,
+        v.plate plate_original,v.plate_manual,v.plate_removed,v.plate_status,v.plate_confidence,{room} room_number,
         e.source,CASE WHEN {anchor}.kind='room_review' THEN 'HABITACION_SIN_ASIGNAR'
         WHEN v.exceptional_reason IS NOT NULL THEN 'CIERRE_EXCEPCIONAL'
         WHEN v.kind='exit' THEN 'SALIDA_HUERFANA' WHEN v.kind='unknown' THEN 'SIN_RESOLVER'

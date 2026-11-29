@@ -114,11 +114,15 @@ async function request(path, method = 'GET', body, raw = false, key) {
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw Error(
-      typeof data.detail === 'string'
-        ? data.detail
-        : 'La operación falló (HTTP ' + res.status + '). Comprueba los datos e intenta nuevamente.',
+    const detail = data.detail;
+    const error = Error(
+      typeof detail === 'string'
+        ? detail
+        : detail?.message || 'La operación falló (HTTP ' + res.status + '). Comprueba los datos e intenta nuevamente.',
     );
+    error.status = res.status;
+    error.detail = detail;
+    throw error;
   }
   return raw ? res : res.json();
 }
@@ -190,14 +194,15 @@ function renderRow(v) {
   cell(row, [...new Set([v.camera_id, v.exit_camera].filter(Boolean))].join(' / ') || '—');
   cell(row, v.plate || 'Sin placa');
   cell(row, v.room_number ?? '—');
-  const state = cell(row, states[v.state] || v.state);
+  const state = cell(row);
+  state.append(node('span', states[v.state] || v.state, { className: 'state-badge' }));
   if (v.pending) state.append(node('small', 'Revisión pendiente', { className: 'warn' }));
   const actions = cell(row);
   const detail = button('Ver detalle', () => openDetail(v.id));
   detail.dataset.detail = v.id;
   actions.append(detail);
   if (v.kind === 'room_review') return row;
-  actions.append(button('Editar placa', () => openEditor(v, 'plate')));
+  actions.append(button('Editar', () => openEditor(v.id)));
   if (v.kind === 'entry' && !v.exceptional_reason) {
     if (v.association_id) actions.append(button('Desasociar', () => unlink(v)));
     else if ($('associationModal')) actions.append(button('Asociar salida', () => openAssociation(v)));
@@ -256,41 +261,135 @@ function closeDialog(dialog) {
   dialog.querySelectorAll('video').forEach((v) => v.pause());
   dialog.close();
 }
-async function openEditor(v, field) {
-  currentEdit = { v, field };
-  const plate = field === 'plate';
-  $('editorTitle').textContent = plate ? 'Editar placa' : 'Corregir habitación';
-  $('modalPlateOriginal').textContent = v.plate_original || 'Sin placa';
-  $('editLabel').textContent = plate ? 'Placa corregida' : 'Habitación corregida';
-  const input = $('modalPlate');
-  input.type = plate ? 'text' : 'number';
-  input.min = '1';
-  input.maxLength = 64;
-  input.value = (plate ? v.plate : v.room_number) ?? '';
-  $('correctionMessage').textContent = '';
+function candidateList(options, selected, currentAssociation) {
+  const panel = $('editCandidates');
+  panel.replaceChildren();
+  if (currentAssociation) {
+    panel.append(
+      node(
+        'p',
+        `Asociación vigente · ${currentAssociation.entry_event_id} → ${currentAssociation.exit_event_id} · ${currentAssociation.origin}`,
+      ),
+    );
+    return;
+  }
+  if (!options?.length) {
+    panel.append(node('p', 'Sin alternativas compatibles.'));
+    return;
+  }
+  for (const option of options) {
+    const label = node('label', null, { className: 'candidate' });
+    const radio = node('input', null, {
+      type: 'radio', name: 'edit_association', value: option.event_id,
+      checked: selected === option.event_id,
+    });
+    const context = [
+      option.same_plate ? 'misma placa' : null,
+      option.same_room ? 'misma habitación' : null,
+      option.same_track ? 'mismo recorrido' : null,
+      Math.round(option.duration_seconds / 60) + ' min',
+    ].filter(Boolean).join(' · ');
+    label.append(radio, node('span', `${localTime(option.occurred_at)} · ${option.plate || 'Sin placa'} · ${context}`));
+    panel.append(label);
+  }
+}
+function editorPayload(confirmImpact = false) {
+  const movement = $('editMovement').value;
+  return {
+    plate: $('modalPlate').value,
+    plate_confirmed: $('confirmPlate').checked,
+    movement_class: movement,
+    room_number: movement === 'entry' && $('editRoom').value ? Number($('editRoom').value) : null,
+    reason: $('editReason').value.trim(),
+    confirm_impact: confirmImpact,
+    association_event_id: new FormData($('correctionForm')).get('edit_association') || null,
+  };
+}
+function renderEditorEvent(event) {
+  currentEdit.event = event;
+  $('modalPlate').value = event.plate_removed ? '' : event.plate || event.plate_original || '';
+  $('confirmPlate').checked = Boolean(event.plate_manual || event.plate_removed);
+  $('editMovement').value = event.movement_class;
+  $('editRoom').value = event.room_number ?? '';
+  $('roomField').hidden = event.movement_class !== 'entry';
+  $('editReason').value = '';
+  $('editorMedia').replaceChildren();
+  if (event.evidence_url) addMedia($('editorMedia'), event.evidence_url, 'image');
+  if (event.clip_url) addMedia($('editorMedia'), event.clip_url, 'video');
+  if (!event.evidence_url && !event.clip_url) $('editorMedia').append(node('p', 'Sin fotografía ni clip disponible.'));
+  const dl = node('dl');
+  for (const [term, value] of [
+    ['Fecha original', localTime(event.occurred_at)], ['Cámara', event.camera_id || '—'],
+    ['Movimiento original', event.movement_original || '—'], ['Placa original', event.plate_original || 'Sin lectura'],
+    ['Estado OCR', event.verification_status || event.plate_status || '—'], ['Observación del detector', event.notes || 'Sin observaciones'],
+  ]) dl.append(node('dt', term), node('dd', value));
+  $('editorOriginal').replaceChildren(dl);
+  candidateList(event.association_candidates || [], null, event.association);
+}
+async function openEditor(key) {
+  $('correctionMessage').textContent = 'Cargando registro…';
   if ($('correctionModal').open) closeDialog($('correctionModal'));
-  $('editor').showModal();
-  input.focus();
+  if (!$('editor').open) $('editor').showModal();
+  const controls = [...$('correctionForm').elements].filter((control) => !control.matches('[data-close]'));
+  controls.forEach((control) => (control.disabled = true));
+  $('correctionForm').setAttribute('aria-busy', 'true');
+  try {
+    const visit = await request(cases + '/' + encodeURIComponent(key));
+    currentEdit = { visit, event: null };
+    const select = $('editEvent');
+    select.replaceChildren(...visit.events.map((event, index) => new Option(
+      `${event.movement_class === 'entry' ? 'Entrada' : event.movement_class === 'exit' ? 'Salida' : 'Sin resolver'} · ${localTime(event.occurred_at)}`,
+      String(index),
+    )));
+    $('editorEventLabel').hidden = visit.events.length < 2;
+    select.onchange = () => renderEditorEvent(visit.events[Number(select.value)]);
+    renderEditorEvent(visit.events[0]);
+    $('correctionMessage').textContent = '';
+    $('modalPlate').focus();
+  } catch (error) {
+    $('correctionMessage').textContent = error.message;
+  } finally {
+    controls.forEach((control) => (control.disabled = false));
+    $('correctionForm').removeAttribute('aria-busy');
+  }
 }
 async function saveCorrection(e) {
   e.preventDefault();
-  const { v, field } = currentEdit;
-  await perform($('btnSaveCorrection'), async () => {
+  const control = $('btnSaveCorrection');
+  control.disabled = true;
+  $('correctionMessage').textContent = 'Validando impacto y asociaciones…';
+  try {
+    const key = currentEdit.event.event_id;
+    let payload = editorPayload(false), preview;
     try {
-      const val = $('modalPlate').value;
-      await mutate(
-        cases + '/' + encodeURIComponent(v.id) + '/' + field,
-        'PATCH',
-        field === 'plate' ? { plate: val } : { room_number: Number(val) },
-      );
-      $('correctionMessage').textContent = '✓ Corrección guardada';
-      message('Corrección guardada.');
-      closeDialog($('editor'));
-      await refresh();
-    } catch (err) {
-      $('correctionMessage').textContent = err.message;
+      preview = await request(cases + '/' + encodeURIComponent(key) + '/edit-preview', 'POST', payload);
+    } catch (error) {
+      if (error.detail?.code !== 'ASSOCIATION_IMPACT_CONFIRMATION_REQUIRED') throw error;
+      const impact = error.detail.impact;
+      if (!confirm(`Esta corrección invalida la asociación ${impact.entry_event_id} → ${impact.exit_event_id}. ¿Desasociar y continuar?`)) {
+        $('correctionMessage').textContent = 'La corrección fue cancelada; la asociación no cambió.';
+        return;
+      }
+      payload.confirm_impact = true;
+      preview = await request(cases + '/' + encodeURIComponent(key) + '/edit-preview', 'POST', payload);
     }
-  });
+    const choices = preview.preview.candidates || [];
+    if (choices.length > 1 && !payload.association_event_id) {
+      candidateList(choices);
+      $('correctionMessage').textContent = 'Hay varias asociaciones compatibles. Selecciona una o guarda sin asociar para dejarla en revisión.';
+      return;
+    }
+    const response = await mutate(cases + '/' + encodeURIComponent(key) + '/edit', 'PATCH', payload);
+    const association = response.result.association;
+    message(association ? `Corrección guardada y visita asociada (${association.origin}).` : 'Corrección guardada y registrada en auditoría.');
+    closeDialog($('editor'));
+    await refresh();
+    if (route === 'reportes') discardReport();
+  } catch (error) {
+    $('correctionMessage').textContent = error.message;
+  } finally {
+    control.disabled = false;
+  }
 }
 async function openAssociation(v) {
   selectedEntry = v;
@@ -495,25 +594,32 @@ async function openDetail(key) {
     }
     if (v.events) {
       panel.append(
-        node('p', 'Entrada · ' + localTime(v.entry_at)),
-        node('p', 'Salida · ' + localTime(v.exit_at)),
-        node('p', 'Habitación · ' + (v.room_number ?? 'Sin asignación')),
-        node('p', 'Placa · ' + (v.plate || 'Sin placa') + ' · ' + (v.identification_status || 'Sin lectura')),
-        node(
-          'p',
-          'Asociación · ' +
-            (v.association_origin || 'Sin vínculo') +
-            (v.association_confidence != null ? ' · confianza registrada ' + v.association_confidence : ''),
-        ),
-        node('p', v.pending ? 'Revisión pendiente' : 'Sin revisión pendiente'),
+        (() => {
+          const grid = node('div', null, { className: 'detail-grid' });
+          for (const [label, value] of [
+            ['Entrada', localTime(v.entry_at)], ['Salida', localTime(v.exit_at)],
+            ['Duración', v.entry_at && v.exit_at ? Math.round((new Date(v.exit_at) - new Date(v.entry_at)) / 60000) + ' min' : '—'],
+            ['Habitación', v.room_number ?? 'Sin asignación'], ['Placa', v.plate || 'Sin placa'],
+            ['Estado OCR', v.identification_status || 'Sin lectura'],
+          ]) {
+            const card = node('div', null, { className: 'detail-card' });
+            card.append(node('small', label), node('strong', value));
+            grid.append(card);
+          }
+          return grid;
+        })(),
+        node('p', 'Asociación · ' + (v.association_origin || 'Sin vínculo') + (v.association_confidence != null ? ' · confianza registrada ' + v.association_confidence : '')),
+        node('p', v.pending ? 'Revisión pendiente' : 'Sin revisión pendiente', { className: v.pending ? 'warn' : '' }),
       );
+      const edit = button('Editar', () => openEditor(key));
+      edit.setAttribute('aria-label', 'Corregir habitación');
+      panel.append(edit);
       panel.append(
         button(v.pending ? 'Resolver revisión' : 'Marcar revisión', () =>
           action(v.pending ? 'review' : 'flag', undefined, '¿Confirmar cambio de revisión?'),
         ),
       );
       if (v.kind === 'entry' && !v.exceptional_reason) {
-        panel.append(button('Corregir habitación', () => openEditor(v, 'room')));
         if (!v.exit_event_id && session.user.role === 'admin')
           panel.append(
             button('Cierre excepcional', () => {
@@ -779,6 +885,8 @@ function bindUI() {
   $('associationForm').onsubmit = associate;
   $('correctionForm').onsubmit = saveCorrection;
   all('[data-close]').forEach((b) => (b.onclick = () => closeDialog(b.closest('dialog'))));
+  $('editMovement').onchange = () => ($('roomField').hidden = $('editMovement').value !== 'entry');
+  $('modalPlate').oninput = () => ($('confirmPlate').checked = true);
   $('reportForm').onsubmit = report;
   $('reportForm').oninput = () => {
     reportVersion++;

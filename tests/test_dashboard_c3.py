@@ -159,12 +159,17 @@ def test_browser_media_room_and_review(browser_page, tmp_path, monkeypatch):
     assert "private-name" not in panel.locator("img").get_attribute("src")
     assert page.evaluate("document.querySelector('video').duration") > 0
     panel.get_by_role("button", name="Corregir habitación").click()
-    page.locator("#modalPlate").fill("4")
+    expect(page.locator("#modalPlate")).to_have_value("ABC1234")
+    page.locator("#editRoom").select_option("4")
+    page.locator("#editReason").fill("Habitación confirmada por recepción")
     page.locator("#btnSaveCorrection").click()
+    expect(page.locator("#operationMessage")).to_contain_text("Corrección guardada")
     page.reload()
     page.locator("button[data-detail=entry]").click()
-    expect(panel).to_contain_text("Habitación · 4")
+    expect(panel).to_contain_text("Habitación4")
     page.on("dialog", lambda d: d.accept())
+    if panel.get_by_role("button", name="Resolver revisión").count():
+        panel.get_by_role("button", name="Resolver revisión").click()
     panel.get_by_role("button", name="Marcar revisión").click()
     panel.get_by_role("button", name="Resolver revisión").click()
     expect(panel.get_by_role("button", name="Marcar revisión")).to_be_visible()
@@ -215,7 +220,7 @@ def test_browser_unassigned_room_and_expired_session(browser_page):
     row.get_by_role("button", name="Ver detalle").click()
     page.on("dialog", lambda d: d.accept("entry") if d.type == "prompt" else d.accept())
     page.get_by_role("button", name="Asignar a entrada").click()
-    expect(page.locator("#modalAuditLogs")).to_contain_text("Habitación · 3")
+    expect(page.locator("#modalAuditLogs")).to_contain_text("Habitación3")
     page.locator("#btnCloseModal").click()
     with administration.connection() as c, c:
         c.execute("UPDATE auth_sessions SET expires_at=0")

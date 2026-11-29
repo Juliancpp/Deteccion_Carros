@@ -12,7 +12,7 @@ import hashlib
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import Header, Query, FastAPI, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse
@@ -476,8 +476,12 @@ def canonical_item(c, row):
     item.update(
         state=canonical.state(row),
         plate_original=row["plate"],
-        plate=row["plate_manual"] or row["plate"],
-        identification_status="CORREGIDA_MANUALMENTE" if row["plate_manual"] else row["plate_status"],
+        plate=row["plate_effective"],
+        identification_status=(
+            "SIN_PLACA_MANUAL"
+            if row["plate_removed"]
+            else "CORREGIDA_MANUALMENTE" if row["plate_manual"] else row["plate_status"]
+        ),
     )
     return item
 
@@ -495,7 +499,11 @@ def visit_cases(
             visits=[
                 dict(
                     r,
-                    identification_status="CORREGIDA_MANUALMENTE" if r["plate_manual"] else r["plate_status"],
+                    identification_status=(
+                        "SIN_PLACA_MANUAL"
+                        if r["plate_removed"]
+                        else "CORREGIDA_MANUALMENTE" if r["plate_manual"] else r["plate_status"]
+                    ),
                 )
                 for r in result
             ],
@@ -552,9 +560,11 @@ def event_media(ev):
         "verification_status",
         "plate",
         "plate_manual",
+        "plate_removed",
         "plate_original",
         "plate_confidence",
         "plate_candidates",
+        "notes",
     )
     return {
         **{k: ev.get(k) for k in fields},
@@ -564,6 +574,24 @@ def event_media(ev):
         "clip_error": ev.get("clip_error"),
         "ocr_diagnostics": {"engine_status": engine, "frames": frames},
     }
+
+
+def editable_event(c, key):
+    snapshot = canonical.record_snapshot(c, key)
+    media = event_media(admin.event(c, key))
+    media.update(
+        movement_class=snapshot["kind"],
+        movement_original=snapshot["movement_original"],
+        room_number=snapshot["room_number"],
+        correction_reason=c.execute(
+            "SELECT reason FROM event_record_corrections WHERE event_id=?", (key,)
+        ).fetchone(),
+        association=canonical.active_link(c, key),
+        association_candidates=canonical.association_options(c, key),
+    )
+    if media["correction_reason"]:
+        media["correction_reason"] = media["correction_reason"][0]
+    return media
 
 
 @app.get("/api/hotel/evidence/{key}/{part}")
@@ -622,7 +650,7 @@ def visit_case(key: str, authenticated: dict = Depends(check_auth)):
         r = manual_operation(canonical.case, c, key)
         item = canonical_item(c, r)
         ids = list(dict.fromkeys(x for x in (key, r["exit_event_id"]) if x))
-        item["events"] = [event_media(admin.event(c, x)) for x in ids]
+        item["events"] = [editable_event(c, x) for x in ids]
         item.pop("evidence_path", None)
         anchor_evidence = item["events"][0]["evidence_url"]
         item["rooms"] = [
@@ -651,6 +679,50 @@ class RoomPayload(BaseModel):
 
 class ExceptionalPayload(BaseModel):
     reason: str = Field(min_length=1, max_length=512)
+
+
+class RecordEditPayload(BaseModel):
+    model_config = {"extra": "forbid"}
+    plate: str = Field("", max_length=64)
+    plate_confirmed: bool = False
+    movement_class: Literal["entry", "exit", "unknown"]
+    room_number: int | None = Field(None, gt=0)
+    reason: str = Field(min_length=1, max_length=512)
+    confirm_impact: bool = False
+    association_event_id: str | None = Field(None, min_length=1, max_length=128)
+
+
+def record_edit_operation(function, key, payload, authenticated, token=None):
+    try:
+        args = (key, payload.model_dump(), authenticated)
+        return manual_operation(function, *args, token) if token is not None else manual_operation(function, *args)
+    except canonical.AssociationImpactError as exc:
+        raise HTTPException(
+            409,
+            {
+                "code": "ASSOCIATION_IMPACT_CONFIRMATION_REQUIRED",
+                "message": str(exc),
+                "impact": exc.impact,
+            },
+        ) from exc
+
+
+@app.post("/api/hotel/visit-cases/{key}/edit-preview")
+def preview_visit_record(
+    key: str, payload: RecordEditPayload, authenticated: dict = Depends(check_auth)
+):
+    return {"success": True, "preview": record_edit_operation(admin.preview_record_edit, key, payload, authenticated)}
+
+
+@app.patch("/api/hotel/visit-cases/{key}/edit")
+def edit_visit_record(
+    key: str,
+    payload: RecordEditPayload,
+    authenticated: dict = Depends(check_auth),
+    token: CommandKey = None,
+):
+    result = record_edit_operation(admin.edit_record, key, payload, authenticated, token)
+    return {"success": True, "result": result}
 
 
 def case_write(actor, function, *args, token=None):
@@ -940,7 +1012,7 @@ def available_exits(key: str, page: int = Query(1, ge=1), authenticated: dict = 
         if entry["kind"] != "entry" or entry["exit_event_id"] or entry["exceptional_reason"]:
             raise HTTPException(409, "La entrada ya no está disponible")
         rows = c.execute(
-            """SELECT id,instant,camera_id,COALESCE(plate_manual,plate) plate
+            """SELECT id,instant,camera_id,plate_effective plate
                             FROM current_visits WHERE kind='exit' AND instant>=?
                             ORDER BY instant,id LIMIT 26 OFFSET ?""",
             (entry["instant"], (page - 1) * 25),

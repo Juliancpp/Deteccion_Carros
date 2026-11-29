@@ -66,6 +66,11 @@ def migrate():
             plate_manual TEXT NOT NULL CHECK(length(plate_manual)>0),
             corrected_by_user_id INTEGER NOT NULL REFERENCES users(id), corrected_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS event_plate_removals (
+            event_id TEXT PRIMARY KEY REFERENCES hotel_vehicle_events(event_id),
+            removed_by_user_id INTEGER NOT NULL REFERENCES users(id), removed_at TEXT NOT NULL,
+            reason TEXT NOT NULL CHECK(length(trim(reason))>0)
+        );
         CREATE TABLE IF NOT EXISTS audit_log (
             id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
             action TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL,
@@ -137,18 +142,25 @@ def normalize_plate(value):
     return value
 
 
-EVENT_SELECT = '''SELECT e.*, e.plate AS plate_original, p.plate_manual,
-    COALESCE(p.plate_manual,e.plate) AS plate_effective,
+EVENT_SELECT = '''SELECT e.*, e.plate AS plate_original,
+    CASE WHEN pr.event_id IS NULL THEN p.plate_manual END plate_manual,
+    CASE WHEN pr.event_id IS NOT NULL THEN NULL ELSE COALESCE(p.plate_manual,e.plate) END plate_effective,
+    CASE WHEN pr.event_id IS NOT NULL THEN 1 ELSE 0 END plate_removed,
     p.corrected_by_user_id AS plate_corrected_by_user_id,p.corrected_at AS plate_corrected_at,
     v.id AS visit_id FROM hotel_vehicle_events e
     LEFT JOIN event_plate_corrections p ON p.event_id=e.event_id
+    LEFT JOIN event_plate_removals pr ON pr.event_id=e.event_id
     LEFT JOIN visit_links v ON v.revoked_at IS NULL AND (v.entry_event_id=e.event_id OR v.exit_event_id=e.event_id)'''
 
 
 def event_dict(row):
     value = dict(row)
     value['plate'] = value['plate_effective']
-    value['verification_status'] = 'CORREGIDA_MANUALMENTE' if value['plate_manual'] else value['plate_status']
+    value['verification_status'] = (
+        'SIN_PLACA_MANUAL'
+        if value['plate_removed']
+        else 'CORREGIDA_MANUALMENTE' if value['plate_manual'] else value['plate_status']
+    )
     value['visit_status'] = 'COMPLETED' if value['visit_id'] else None
     return value
 
@@ -195,12 +207,79 @@ def _correct_plate(c, event_id, plate, user, require_case):
         corrected_at=excluded.corrected_at""",
         (event_id, plate, user["id"], now()),
     )
+    c.execute("DELETE FROM event_plate_removals WHERE event_id=?", (event_id,))
     owner = c.execute(
         "SELECT entry_event_id FROM visit_links WHERE revoked_at IS NULL AND exit_event_id=?", (event_id,)
     ).fetchone()
     if c.execute("SELECT 1 FROM visit_cases WHERE id=?", (event_id,)).fetchone():
         visits.record(c, owner[0] if owner else event_id, "PLACA_CORREGIDA", user["id"], event_id=event_id)
     audit(c, user["id"], "PLATE_CHANGED", "event", event_id, original["plate"], plate)
+
+
+def edit_record(event_id, payload, user, token=None):
+    plate = (
+        normalize_plate(payload["plate"])
+        if payload.get("plate_confirmed") and payload["plate"].strip()
+        else ""
+    )
+    command_payload = ["record_edit", event_id, {**payload, "plate": plate}]
+    with connection() as c, c:
+        c.execute("BEGIN IMMEDIATE")
+
+        def execute():
+            result = visits.edit_record(
+                c,
+                event_id,
+                plate,
+                payload["movement_class"],
+                payload.get("room_number"),
+                payload["reason"],
+                user["id"],
+                payload.get("plate_confirmed", False),
+                payload.get("confirm_impact", False),
+                payload.get("association_event_id"),
+            )
+            audit(
+                c,
+                user["id"],
+                "RECORD_CHANGED",
+                "event",
+                event_id,
+                result["previous"],
+                {**result["current"], "reason": payload["reason"]},
+            )
+            return result
+
+        return visits.command(c, user["id"], token, command_payload, execute)
+
+
+def preview_record_edit(event_id, payload, user):
+    """Evaluate the exact transactional rules without retaining any write."""
+    plate = (
+        normalize_plate(payload["plate"])
+        if payload.get("plate_confirmed") and payload["plate"].strip()
+        else ""
+    )
+    with connection() as c:
+        c.execute("BEGIN")
+        try:
+            result = visits.edit_record(
+                c,
+                event_id,
+                plate,
+                payload["movement_class"],
+                payload.get("room_number"),
+                payload["reason"],
+                user["id"],
+                payload.get("plate_confirmed", False),
+                payload.get("confirm_impact", False),
+                payload.get("association_event_id"),
+            )
+            c.rollback()
+            return result
+        except Exception:
+            c.rollback()
+            raise
 
 
 def timestamp(value):
