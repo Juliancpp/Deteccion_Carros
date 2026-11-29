@@ -5,6 +5,9 @@ Lectura robusta de placas vehiculares usando EasyOCR en CPU con localización po
 """
 
 import logging
+import os
+import platform
+from pathlib import Path
 import time
 import re
 from typing import Optional
@@ -16,6 +19,43 @@ try:
     from app.config import OCR_ENABLED, OCR_LANGUAGES, OCR_MIN_CONFIDENCE
 except ImportError:
     from config import OCR_ENABLED, OCR_LANGUAGES, OCR_MIN_CONFIDENCE  # type: ignore
+
+
+def resolve_ocr_quantization() -> bool:
+    """Selecciona cuantizacion compatible con el hardware."""
+    mode = os.getenv(
+        "HOTEL_OCR_QUANTIZE", "auto"
+    ).strip().lower()
+
+    if mode in {"false", "0", "no", "off"}:
+        return False
+
+    if mode in {"true", "1", "yes", "on"}:
+        return True
+
+    if mode != "auto":
+        raise ValueError("HOTEL_OCR_QUANTIZE invalido")
+
+    if platform.machine().lower() not in {
+        "x86_64", "amd64", "i386", "i686"
+    }:
+        return False
+
+    try:
+        cpuinfo = Path("/proc/cpuinfo").read_text()
+    except OSError:
+        return False
+
+    flags = [
+        set(line.split(":", 1)[1].split())
+        for line in cpuinfo.splitlines()
+        if line.partition(":")[0].strip() == "flags"
+    ]
+
+    return bool(flags) and all(
+        {"avx2", "fma"} <= cpu_flags
+        for cpu_flags in flags
+    )
 
 
 class PlateReader:
@@ -41,7 +81,18 @@ class PlateReader:
         """Inicializa EasyOCR en CPU."""
         try:
             import easyocr
-            self.reader = easyocr.Reader(self.languages, gpu=False)
+            quantize = resolve_ocr_quantization()
+
+            self.reader = easyocr.Reader(
+                self.languages,
+                gpu=False,
+                quantize=quantize,
+            )
+
+            logging.getLogger(__name__).info(
+                "ocr_init status=OK device=cpu quantize=%s",
+                quantize,
+            )
         except Exception as exc:
             self.enabled = False
             logging.getLogger(__name__).warning("ocr_init status=MOTOR_NO_DISPONIBLE error=%s", type(exc).__name__)
