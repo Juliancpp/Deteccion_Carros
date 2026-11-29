@@ -203,6 +203,62 @@ def _correct_plate(c, event_id, plate, user, require_case):
     audit(c, user["id"], "PLATE_CHANGED", "event", event_id, original["plate"], plate)
 
 
+def edit_record(event_id, payload, user, token=None):
+    plate = normalize_plate(payload["plate"]) if payload["plate"].strip() else ""
+    command_payload = ["record_edit", event_id, {**payload, "plate": plate}]
+    with connection() as c, c:
+        c.execute("BEGIN IMMEDIATE")
+
+        def execute():
+            result = visits.edit_record(
+                c,
+                event_id,
+                plate,
+                payload["movement_class"],
+                payload.get("room_number"),
+                payload["reason"],
+                user["id"],
+                payload.get("confirm_impact", False),
+                payload.get("association_event_id"),
+            )
+            audit(
+                c,
+                user["id"],
+                "RECORD_CHANGED",
+                "event",
+                event_id,
+                result["previous"],
+                {**result["current"], "reason": payload["reason"]},
+            )
+            return result
+
+        return visits.command(c, user["id"], token, command_payload, execute)
+
+
+def preview_record_edit(event_id, payload, user):
+    """Evaluate the exact transactional rules without retaining any write."""
+    plate = normalize_plate(payload["plate"]) if payload["plate"].strip() else ""
+    with connection() as c:
+        c.execute("BEGIN")
+        try:
+            result = visits.edit_record(
+                c,
+                event_id,
+                plate,
+                payload["movement_class"],
+                payload.get("room_number"),
+                payload["reason"],
+                user["id"],
+                payload.get("confirm_impact", False),
+                payload.get("association_event_id"),
+            )
+            c.rollback()
+            return result
+        except Exception:
+            c.rollback()
+            raise
+
+
 def timestamp(value):
     return visits.epoch(value)
 
