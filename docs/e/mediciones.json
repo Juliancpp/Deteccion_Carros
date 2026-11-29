@@ -1,0 +1,668 @@
+{
+  "runs": {
+    "release-hour": {
+      "seconds": 3600,
+      "wall_s": 3600.4542987199998,
+      "fps": 5,
+      "threads": 2,
+      "expected": 120,
+      "counts": {
+        "admitted": 120
+      },
+      "persisted": 120,
+      "extra": 0,
+      "duplicates": 0,
+      "clips": {
+        "READY": 120
+      },
+      "indicators": {
+        "visits_completed": 0,
+        "entries_unpaired": 60,
+        "exits_unpaired": 60,
+        "review_pending": 120
+      },
+      "clips_matching_camera": 120,
+      "integrity": "ok",
+      "code": 0,
+      "samples": 719,
+      "rss_range_mib": [
+        736.8,
+        1288.82
+      ],
+      "inference_ms": {
+        "A1": {
+          "n": 17772,
+          "p50": 27.522,
+          "p95": 42.512,
+          "p99": 52.866
+        },
+        "A5": {
+          "n": 17775,
+          "p50": 27.85,
+          "p95": 42.885,
+          "p99": 51.841
+        }
+      },
+      "processed_fps": {
+        "A1": 4.94,
+        "A5": 4.94
+      },
+      "dashboard_excel_ms": {
+        "n": 719,
+        "p50": 23.859,
+        "p95": 35.521,
+        "p99": 43.066
+      },
+      "effective_threads": [
+        2
+      ],
+      "temp_files": 0,
+      "sampled_process_cpu_pct": 120.3,
+      "pending_plus_processing_peak": 2,
+      "oldest_observed_s": 16.83,
+      "last_rss_mib": 1164.73,
+      "buffer_peak_bytes": 38880000,
+      "disk_peak_bytes": 90021504,
+      "disk_growth_bytes": 89785123,
+      "last_sample_ocr": {
+        "events": 120,
+        "frames": 120,
+        "crops": 448,
+        "engine_calls": 1344,
+        "technical_errors": 0,
+        "PARCIAL": 120
+      },
+      "ocr_log_engine_calls": 1344,
+      "last_10min_rss_mib": [
+        1133.29,
+        1288.82
+      ],
+      "ten_minute_rss_medians": [
+        1145.67,
+        1145.07,
+        1149.54,
+        1154.35,
+        1149.8249999999998,
+        1155.5
+      ],
+      "queue_at_end": {
+        "completed": 120
+      },
+      "technical_errors": 0
+    },
+    "optical": {
+      "seconds": 31,
+      "wall_s": 50.209373744000004,
+      "fps": 5,
+      "threads": 2,
+      "expected": 2,
+      "counts": {},
+      "persisted": 2,
+      "extra": 0,
+      "duplicates": 0,
+      "clips": {
+        "READY": 2
+      },
+      "directions": {
+        "A1/INWARD": 1,
+        "A5/OUTWARD": 1
+      },
+      "indicators": {
+        "visits_completed": 0,
+        "entries_unpaired": 1,
+        "exits_unpaired": 1,
+        "review_pending": 2
+      },
+      "clips_matching_camera": 2,
+      "integrity": "ok",
+      "code": 0,
+      "samples": 7,
+      "rss_range_mib": [
+        622.89,
+        997.83
+      ],
+      "inference_ms": {
+        "A1": {
+          "n": 149,
+          "p50": 32.176,
+          "p95": 47.993,
+          "p99": 56.154
+        },
+        "A5": {
+          "n": 151,
+          "p50": 34.642,
+          "p95": 52.258,
+          "p99": 61.408
+        }
+      },
+      "processed_fps": {
+        "A1": 4.81,
+        "A5": 4.87
+      },
+      "dashboard_excel_ms": {
+        "n": 7,
+        "p50": 17.202
+      },
+      "effective_threads": [
+        2
+      ],
+      "temp_files": 0,
+      "kind": "composite",
+      "sampled_process_cpu_pct": 157.4,
+      "pending_plus_processing_peak": 2,
+      "oldest_observed_s": 0,
+      "last_rss_mib": 997.83,
+      "buffer_peak_bytes": 18662400,
+      "disk_peak_bytes": 28322192,
+      "disk_growth_bytes": 28102971,
+      "last_sample_ocr": {},
+      "ocr_log_engine_calls": 90
+    },
+    "final-3-2": {
+      "seconds": 50,
+      "wall_s": 50.2672973339977,
+      "fps": 3,
+      "threads": 2,
+      "expected": 4,
+      "counts": {
+        "admitted": 4
+      },
+      "persisted": 4,
+      "extra": 0,
+      "duplicates": 0,
+      "clips": {
+        "READY": 4
+      },
+      "directions": {
+        "A1/INWARD": 2,
+        "A5/OUTWARD": 2
+      },
+      "indicators": {
+        "visits_completed": 0,
+        "entries_unpaired": 2,
+        "exits_unpaired": 2,
+        "review_pending": 4
+      },
+      "clips_matching_camera": 4,
+      "integrity": "ok",
+      "code": 0,
+      "samples": 10,
+      "rss_range_mib": [
+        734.49,
+        1129.11
+      ],
+      "inference_ms": {
+        "A1": {
+          "n": 149,
+          "p50": 30.144,
+          "p95": 45.787,
+          "p99": 55.643
+        },
+        "A5": {
+          "n": 149,
+          "p50": 28.958,
+          "p95": 42.948,
+          "p99": 50.463
+        }
+      },
+      "processed_fps": {
+        "A1": 2.98,
+        "A5": 2.98
+      },
+      "dashboard_excel_ms": {
+        "n": 10,
+        "p50": 16.975
+      },
+      "effective_threads": [
+        2
+      ],
+      "temp_files": 0,
+      "sampled_process_cpu_pct": 138.1,
+      "pending_plus_processing_peak": 2,
+      "oldest_observed_s": 11.62,
+      "last_rss_mib": 1101.0,
+      "buffer_peak_bytes": 6220800,
+      "disk_peak_bytes": 7912044,
+      "disk_growth_bytes": 7664487,
+      "last_sample_ocr": {
+        "events": 4,
+        "frames": 4,
+        "crops": 14,
+        "engine_calls": 42,
+        "technical_errors": 0,
+        "PARCIAL": 4
+      },
+      "ocr_log_engine_calls": 42
+    },
+    "final-4-2": {
+      "seconds": 50,
+      "wall_s": 50.24068394599817,
+      "fps": 4,
+      "threads": 2,
+      "expected": 4,
+      "counts": {
+        "admitted": 4
+      },
+      "persisted": 4,
+      "extra": 0,
+      "duplicates": 0,
+      "clips": {
+        "READY": 4
+      },
+      "directions": {
+        "A1/INWARD": 2,
+        "A5/OUTWARD": 2
+      },
+      "indicators": {
+        "visits_completed": 0,
+        "entries_unpaired": 2,
+        "exits_unpaired": 2,
+        "review_pending": 4
+      },
+      "clips_matching_camera": 4,
+      "integrity": "ok",
+      "code": 0,
+      "samples": 10,
+      "rss_range_mib": [
+        708.23,
+        1199.3
+      ],
+      "inference_ms": {
+        "A1": {
+          "n": 198,
+          "p50": 28.59,
+          "p95": 42.463,
+          "p99": 48.087
+        },
+        "A5": {
+          "n": 198,
+          "p50": 28.144,
+          "p95": 37.92,
+          "p99": 42.12
+        }
+      },
+      "processed_fps": {
+        "A1": 3.96,
+        "A5": 3.96
+      },
+      "dashboard_excel_ms": {
+        "n": 10,
+        "p50": 16.911
+      },
+      "effective_threads": [
+        2
+      ],
+      "temp_files": 0,
+      "sampled_process_cpu_pct": 149.0,
+      "pending_plus_processing_peak": 2,
+      "oldest_observed_s": 11.86,
+      "last_rss_mib": 1137.15,
+      "buffer_peak_bytes": 12441600,
+      "disk_peak_bytes": 8301868,
+      "disk_growth_bytes": 8054311,
+      "last_sample_ocr": {
+        "events": 4,
+        "frames": 4,
+        "crops": 15,
+        "engine_calls": 45,
+        "technical_errors": 0,
+        "PARCIAL": 4
+      },
+      "ocr_log_engine_calls": 45
+    },
+    "final-5-2": {
+      "seconds": 50,
+      "wall_s": 50.27451763299905,
+      "fps": 5,
+      "threads": 2,
+      "expected": 4,
+      "counts": {
+        "admitted": 4
+      },
+      "persisted": 4,
+      "extra": 0,
+      "duplicates": 0,
+      "clips": {
+        "READY": 4
+      },
+      "directions": {
+        "A1/INWARD": 2,
+        "A5/OUTWARD": 2
+      },
+      "indicators": {
+        "visits_completed": 0,
+        "entries_unpaired": 2,
+        "exits_unpaired": 2,
+        "review_pending": 4
+      },
+      "clips_matching_camera": 4,
+      "integrity": "ok",
+      "code": 0,
+      "samples": 10,
+      "rss_range_mib": [
+        693.37,
+        1244.74
+      ],
+      "inference_ms": {
+        "A1": {
+          "n": 242,
+          "p50": 27.748,
+          "p95": 41.806,
+          "p99": 44.918
+        },
+        "A5": {
+          "n": 244,
+          "p50": 28.643,
+          "p95": 42.213,
+          "p99": 47.229
+        }
+      },
+      "processed_fps": {
+        "A1": 4.84,
+        "A5": 4.88
+      },
+      "dashboard_excel_ms": {
+        "n": 10,
+        "p50": 16.715
+      },
+      "effective_threads": [
+        2
+      ],
+      "temp_files": 0,
+      "sampled_process_cpu_pct": 165.3,
+      "pending_plus_processing_peak": 2,
+      "oldest_observed_s": 11.84,
+      "last_rss_mib": 1146.16,
+      "buffer_peak_bytes": 23328000,
+      "disk_peak_bytes": 8309894,
+      "disk_growth_bytes": 8062337,
+      "last_sample_ocr": {
+        "events": 4,
+        "frames": 4,
+        "crops": 16,
+        "engine_calls": 48,
+        "technical_errors": 0,
+        "PARCIAL": 4
+      },
+      "ocr_log_engine_calls": 48
+    },
+    "final-6-2": {
+      "seconds": 50,
+      "wall_s": 50.19746409000072,
+      "fps": 6,
+      "threads": 2,
+      "expected": 4,
+      "counts": {
+        "admitted": 4
+      },
+      "persisted": 4,
+      "extra": 0,
+      "duplicates": 0,
+      "clips": {
+        "READY": 4
+      },
+      "directions": {
+        "A1/INWARD": 2,
+        "A5/OUTWARD": 2
+      },
+      "indicators": {
+        "visits_completed": 0,
+        "entries_unpaired": 2,
+        "exits_unpaired": 2,
+        "review_pending": 4
+      },
+      "clips_matching_camera": 4,
+      "integrity": "ok",
+      "code": 0,
+      "samples": 10,
+      "rss_range_mib": [
+        717.66,
+        1225.86
+      ],
+      "inference_ms": {
+        "A1": {
+          "n": 296,
+          "p50": 28.199,
+          "p95": 43.305,
+          "p99": 45.867
+        },
+        "A5": {
+          "n": 296,
+          "p50": 28.006,
+          "p95": 43.483,
+          "p99": 47.204
+        }
+      },
+      "processed_fps": {
+        "A1": 5.92,
+        "A5": 5.92
+      },
+      "dashboard_excel_ms": {
+        "n": 10,
+        "p50": 19.363
+      },
+      "effective_threads": [
+        2
+      ],
+      "temp_files": 0,
+      "sampled_process_cpu_pct": 175.3,
+      "pending_plus_processing_peak": 2,
+      "oldest_observed_s": 11.84,
+      "last_rss_mib": 1187.84,
+      "buffer_peak_bytes": 65318400,
+      "disk_peak_bytes": 7851022,
+      "disk_growth_bytes": 7603465,
+      "last_sample_ocr": {
+        "events": 4,
+        "frames": 4,
+        "crops": 16,
+        "engine_calls": 48,
+        "technical_errors": 0,
+        "PARCIAL": 4
+      },
+      "ocr_log_engine_calls": 48
+    },
+    "final-5-1": {
+      "seconds": 50,
+      "wall_s": 50.242847049001284,
+      "fps": 5,
+      "threads": 1,
+      "expected": 4,
+      "counts": {
+        "admitted": 4
+      },
+      "persisted": 4,
+      "extra": 0,
+      "duplicates": 0,
+      "clips": {
+        "READY": 2,
+        "FAILED": 2
+      },
+      "directions": {
+        "A1/INWARD": 2,
+        "A5/OUTWARD": 2
+      },
+      "indicators": {
+        "visits_completed": 0,
+        "entries_unpaired": 2,
+        "exits_unpaired": 2,
+        "review_pending": 4
+      },
+      "clips_matching_camera": 2,
+      "integrity": "ok",
+      "code": 0,
+      "samples": 10,
+      "rss_range_mib": [
+        684.11,
+        1251.71
+      ],
+      "inference_ms": {
+        "A1": {
+          "n": 248,
+          "p50": 37.79,
+          "p95": 47.929,
+          "p99": 56.721
+        },
+        "A5": {
+          "n": 247,
+          "p50": 37.916,
+          "p95": 46.545,
+          "p99": 60.237
+        }
+      },
+      "processed_fps": {
+        "A1": 4.96,
+        "A5": 4.94
+      },
+      "dashboard_excel_ms": {
+        "n": 10,
+        "p50": 16.426
+      },
+      "effective_threads": [
+        1
+      ],
+      "temp_files": 0,
+      "sampled_process_cpu_pct": 124.0,
+      "pending_plus_processing_peak": 3,
+      "oldest_observed_s": 21.81,
+      "last_rss_mib": 1251.71,
+      "buffer_peak_bytes": 23328000,
+      "disk_peak_bytes": 6697096,
+      "disk_growth_bytes": 6449539,
+      "last_sample_ocr": {
+        "events": 3,
+        "frames": 3,
+        "crops": 12,
+        "engine_calls": 36,
+        "technical_errors": 0,
+        "PARCIAL": 3
+      },
+      "ocr_log_engine_calls": 48
+    },
+    "final-5-4": {
+      "seconds": 50,
+      "wall_s": 50.2166754409991,
+      "fps": 5,
+      "threads": 4,
+      "expected": 4,
+      "counts": {
+        "admitted": 4
+      },
+      "persisted": 4,
+      "extra": 0,
+      "duplicates": 0,
+      "clips": {
+        "READY": 4
+      },
+      "directions": {
+        "A1/INWARD": 2,
+        "A5/OUTWARD": 2
+      },
+      "indicators": {
+        "visits_completed": 0,
+        "entries_unpaired": 2,
+        "exits_unpaired": 2,
+        "review_pending": 4
+      },
+      "clips_matching_camera": 4,
+      "integrity": "ok",
+      "code": 0,
+      "samples": 10,
+      "rss_range_mib": [
+        718.02,
+        1176.12
+      ],
+      "inference_ms": {
+        "A1": {
+          "n": 245,
+          "p50": 24.327,
+          "p95": 43.079,
+          "p99": 48.215
+        },
+        "A5": {
+          "n": 244,
+          "p50": 24.229,
+          "p95": 40.287,
+          "p99": 55.787
+        }
+      },
+      "processed_fps": {
+        "A1": 4.9,
+        "A5": 4.88
+      },
+      "dashboard_excel_ms": {
+        "n": 10,
+        "p50": 16.667
+      },
+      "effective_threads": [
+        4
+      ],
+      "temp_files": 0,
+      "sampled_process_cpu_pct": 251.4,
+      "pending_plus_processing_peak": 2,
+      "oldest_observed_s": 11.73,
+      "last_rss_mib": 1169.39,
+      "buffer_peak_bytes": 20217600,
+      "disk_peak_bytes": 8459500,
+      "disk_growth_bytes": 8211943,
+      "last_sample_ocr": {
+        "events": 4,
+        "frames": 4,
+        "crops": 15,
+        "engine_calls": 45,
+        "technical_errors": 0,
+        "PARCIAL": 4
+      },
+      "ocr_log_engine_calls": 45
+    }
+  },
+  "history": {
+    "dry_run": {
+      "new_cases": 5768,
+      "reconstructed_links": 0,
+      "conflicts": 0,
+      "ambiguous": 0,
+      "unsubstantiated_links": 0,
+      "visits_completed": 0,
+      "entries_unpaired": 2868,
+      "exits_unpaired": 2874,
+      "review_pending": 5768,
+      "events_without_evidence": 247,
+      "unresolved_events": 26,
+      "unassigned_rooms": 0
+    },
+    "second_run": {
+      "new_cases": 0,
+      "reconstructed_links": 0,
+      "conflicts": 0,
+      "ambiguous": 0,
+      "unsubstantiated_links": 0,
+      "visits_completed": 0,
+      "entries_unpaired": 2868,
+      "exits_unpaired": 2874,
+      "review_pending": 5768,
+      "events_without_evidence": 247,
+      "unresolved_events": 26,
+      "unassigned_rooms": 0
+    },
+    "unchanged_legacy_tables": 4,
+    "compared_tables": 11,
+    "rollback": "verified",
+    "category_exports": "verified"
+  },
+  "recovery": {
+    "before": {
+      "completed": 2,
+      "pending": 4
+    },
+    "after": {
+      "completed": 6
+    },
+    "events": 6,
+    "duplicates": 0,
+    "clips": {
+      "FAILED": 4,
+      "READY": 2
+    }
+  }
+}

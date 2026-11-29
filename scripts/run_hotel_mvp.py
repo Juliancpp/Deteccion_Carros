@@ -34,6 +34,7 @@ from app.settings import load_settings
 from app.ocr import PlateReader
 from app.export.excel_exporter import HotelExcelExporter
 from app.hotel.store import HotelStore
+from app.multicamera.durable_queue import DurableEventQueue
 from app.runtime import atomic_write_jpeg, atomic_write_json, runtime_snapshot_path, snapshot_info
 import app.config as config
 
@@ -70,13 +71,18 @@ def main() -> int:
 
     # Inicializar componentes
     geometry_store = HotelStore(config.HOTEL_DATABASE_PATH) if any(c.enabled and c.geometry for c in cameras) else None
-    pending_geometry = deque()
+    frame_buffer = TrackFrameBuffer(max_candidates=6, ttl_seconds=float(os.getenv("HOTEL_FRAME_TTL", "20")))
+    inbox = DurableEventQueue(os.path.join(os.path.dirname(config.HOTEL_DATABASE_PATH),"pending_crossings"),frame_buffer)
     coordinator = MultiCameraCoordinator(
-        settings.dvr, cameras,
-        geometry_sink=pending_geometry.append if geometry_store else None,
+        settings.dvr,
+        cameras,
+        event_queue=inbox,
+        show_passage_overlay=os.getenv("HOTEL_PASSAGE_OVERLAY", "1") != "0",
+        geometry_sink=(lambda events: _flush_geometry(geometry_store, deque([events])))
+        if geometry_store
+        else None,
     )
-    frame_buffer = TrackFrameBuffer(max_candidates=6, ttl_seconds=20.0)
-    analyzers = {camera.camera_id: HotelPhase1Analyzer(camera) for camera in cameras}
+    analyzers = {camera.camera_id: HotelPhase1Analyzer(camera,emit_evidence=False) for camera in cameras}
 
     # Inicializar Consumidor de Eventos MVP
     plate_reader = PlateReader()
@@ -84,7 +90,33 @@ def main() -> int:
     
     # Initialize clip manager if enabled
     clip_manager = None
-    if args.enable_clips:
+    durable_pipeline = None
+
+    clip_backend = os.getenv(
+        "HOTEL_CLIP_BACKEND", "durable"
+    ).lower()
+
+    if clip_backend not in {"legacy", "durable"}:
+        raise ValueError("HOTEL_CLIP_BACKEND inválido")
+
+    if args.enable_clips and clip_backend == "durable":
+        from app.media.clip_pipeline import DurableClipPipeline
+
+        initial_store = HotelStore(
+            config.HOTEL_DATABASE_PATH
+        )
+        initial_store.close()
+
+        durable_pipeline = DurableClipPipeline(
+            db_path=config.HOTEL_DATABASE_PATH,
+            clips_dir=os.path.join(
+                config.BASE_DIR, "data", "clips"
+            ),
+            inbox=inbox,
+            coordinator=coordinator,
+        )
+
+    elif args.enable_clips:
         from app.media.clip_manager import ClipManager
         clip_manager = ClipManager(
             db_path=config.HOTEL_DATABASE_PATH,
@@ -96,6 +128,7 @@ def main() -> int:
             crf=28,
             width=960,
             height=540,
+            entry_room_seconds=float(os.getenv("HOTEL_ENTRY_CLIP_SECONDS","5")),
             max_queue_size=8
         )
         clip_manager.start()
@@ -110,7 +143,10 @@ def main() -> int:
         frame_buffer=frame_buffer,
         hotel_db_path=config.HOTEL_DATABASE_PATH,
         room_timeout=8.0,
-        clip_manager=clip_manager,
+        clip_manager=(
+            durable_pipeline.adapter
+            if durable_pipeline else clip_manager
+        ),
     )
 
     last_sequences = {camera.camera_id: 0 for camera in cameras}
@@ -118,6 +154,10 @@ def main() -> int:
     exit_code = 0
 
     try:
+        if durable_pipeline:
+            recovery = durable_pipeline.start()
+            print(f"[RUNNER] Clip recovery: {recovery}")
+
         coordinator.start(start_streams=True)
         consumer.start()
 
@@ -129,19 +169,22 @@ def main() -> int:
         next_status = 0.0
 
         while time.monotonic() < end_at and not shutdown_event.is_set():
-            if geometry_store:
-                _flush_geometry(geometry_store, pending_geometry)
+            frame_buffer.cleanup()
+            for analyzer in analyzers.values():
+                analyzer.cleanup()
+            if not consumer.is_running:
+                raise RuntimeError("El consumidor de cruces se detuvo; la cola se recupera al reiniciar")
             if not coordinator.is_running():
                 raise RuntimeError("El coordinador de inferencia se detuvo")
             for camera in cameras:
                 try:
-                    result = coordinator.get_latest_result(camera.camera_id, after_sequence=last_sequences[camera.camera_id],
+                    result = coordinator.get_latest_result(camera.camera_id, after_sequence=last_sequences[camera.camera_id], copy_frame=False,
                                                            after_session=analyzers[camera.camera_id].session_id)
                     if result is None:
                         continue
 
                     if analyzers[camera.camera_id].session_id != result.session_id:
-                        analyzers[camera.camera_id] = HotelPhase1Analyzer(camera, session_id=result.session_id)
+                        analyzers[camera.camera_id] = HotelPhase1Analyzer(camera, session_id=result.session_id,emit_evidence=False)
                     last_sequences[camera.camera_id] = result.source_sequence
 
                     # Feed clip buffers
@@ -151,7 +194,8 @@ def main() -> int:
                                 camera_id=camera.camera_id,
                                 captured_at=result.captured_at,
                                 sequence=result.source_sequence,
-                                frame=result.raw_frame
+                                frame=result.raw_frame,
+                                session_id=result.session_id,
                             )
                         except Exception as exc:
                             print(f"[RUNNER] Clip buffer fallo en {camera.camera_id}: {exc}")
@@ -199,7 +243,15 @@ def main() -> int:
             if now >= next_status:
                 _print_status(coordinator, analyzers, consumer)
                 if args.status_file:
-                    _write_status_json(args.status_file, coordinator, analyzers, consumer, clip_manager, started, started_wall)
+                    _write_status_json(
+                        args.status_file,
+                        coordinator,
+                        analyzers,
+                        consumer,
+                        durable_pipeline or clip_manager,
+                        started,
+                        started_wall,
+                    )
                 next_status = now + args.status_interval
 
             shutdown_event.wait(0.02)
@@ -207,35 +259,127 @@ def main() -> int:
     except KeyboardInterrupt:
         print("[RUNNER] Interrupción manual detectada.")
     except Exception as e:
+        import traceback
+
         print(f"[RUNNER] Excepción grave durante la ejecucion: {e}")
+        traceback.print_exc()
         exit_code = 1
     finally:
         print("[RUNNER] Deteniendo hilos de procesamiento de forma segura...")
-        if clip_manager is not None:
-            clip_manager.stop(drain=True)
             
-        scheduler_ok = coordinator.stop(stop_streams=False)
-        consumer.stop(drain=True)
+        scheduler_ok = False
+        consumer_ok = False
+        clips_stopped = False
+        streams_ok = False
+
+        try:
+            scheduler_ok = coordinator.stop(stop_streams=False)
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "shutdown_coordinator_failed"
+            )
+
+        try:
+            consumer.stop(drain=scheduler_ok)
+            consumer_ok = not consumer.is_running
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "shutdown_consumer_failed"
+            )
+
+        try:
+            if clip_manager is not None:
+                clip_manager.stop(
+                    drain=scheduler_ok and consumer_ok
+                )
+
+            clips_stopped = (
+                clip_manager is None
+                or not clip_manager.is_alive()
+            )
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "shutdown_legacy_clips_failed"
+            )
+
+        try:
+            if durable_pipeline:
+                producers_stopped = (
+                    scheduler_ok and consumer_ok and not consumer.is_running
+                )
+
+                if not producers_stopped:
+                    print(
+                        "[RUNNER] Productores activos: "
+                        "se conserva el spool para recuperación."
+                    )
+
+                clips_stopped = durable_pipeline.stop(
+                    drain=producers_stopped,
+                    producers_stopped=producers_stopped,
+                )
+
+                clips_stopped = clips_stopped and consumer_ok
+
+        except Exception:
+            clips_stopped = False
+            logging.getLogger(__name__).exception(
+                "shutdown_durable_clips_failed"
+            )
+
+        if scheduler_ok and consumer_ok and clips_stopped:
+            try:
+                inbox.close()
+            except Exception:
+                exit_code = 1
+                logging.getLogger(__name__).exception(
+                    "shutdown_inbox_failed"
+                )
+
         if geometry_store and scheduler_ok:
             try:
-                _flush_geometry(geometry_store, pending_geometry)
-            except Exception as exc:
-                print(f"[RUNNER] Falló persistencia de geometría: {exc}")
-                exit_code = 1
-            finally:
                 geometry_store.close()
-        streams_ok = _stop_streams(coordinator)
-        coordinator.contexts.clear()
-        
-        if not scheduler_ok or not streams_ok:
+            except Exception:
+                exit_code = 1
+                logging.getLogger(__name__).exception(
+                    "shutdown_geometry_failed"
+                )
+
+        try:
+            streams_ok = _stop_streams(coordinator)
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "shutdown_streams_failed"
+            )
+
+        final_clip_metrics = None
+        final_clip_pending = None
+
+        if durable_pipeline and clips_stopped:
+            try:
+                final_clip_pending = (
+                    durable_pipeline.get_pending_count()
+                )
+                final_clip_metrics = durable_pipeline.stats()
+            except Exception:
+                exit_code = 1
+                logging.getLogger(__name__).exception(
+                    "shutdown_final_metrics_failed"
+                )
+
+        if scheduler_ok and streams_ok:
+            coordinator.contexts.clear()
+
+        if not (
+            scheduler_ok
+            and consumer_ok
+            and clips_stopped
+            and streams_ok
+        ):
             exit_code = 1
 
-        # Write stopped status JSON
-        if args.status_file:
-            _write_stopped_status_json(args.status_file)
-
         # Exportar automáticamente a Excel en cada apagado limpio
-        if os.path.exists(config.HOTEL_DATABASE_PATH):
+        if exit_code == 0 and os.path.exists(config.HOTEL_DATABASE_PATH):
             print(f"[RUNNER] Generando reporte excel automatizado en: {args.excel_output} ...")
             store = HotelStore(config.HOTEL_DATABASE_PATH)
             try:
@@ -243,9 +387,19 @@ def main() -> int:
                 exporter.export()
                 print("[RUNNER] Reporte Excel exportado exitosamente.")
             except Exception as e:
+                exit_code = 1
                 print(f"[RUNNER] ERROR al exportar reporte Excel: {e}")
             finally:
                 store.close()
+
+        if args.status_file:
+            if not _write_stopped_status_json(
+                args.status_file,
+                clean=exit_code == 0,
+                clip_metrics=final_clip_metrics,
+                clip_pending=final_clip_pending,
+            ):
+                exit_code = 1
 
     elapsed = max(time.monotonic() - started, 0.001)
     cpu = (time.process_time() - cpu_started) / elapsed * 100.0
@@ -256,7 +410,7 @@ def main() -> int:
 
 
 def _flush_geometry(store, pending):
-    # Only the scheduler appends and only the runner removes committed batches.
+    # The scheduler publishes geometry only after the SQLite batch commits.
     for _ in range(len(pending)):
         batch = []
         for event in pending[0]:
@@ -328,13 +482,11 @@ def _write_status_json(status_file: str, coordinator, analyzers, consumer, clip_
         latest_runs = analyzer.latest_results() if analyzer else []
         
         last_event_type = None
-        last_plate = None
         last_room = None
         
         if latest_runs:
             last_run = latest_runs[-1]
             last_event_type = last_run.movement
-            last_plate = getattr(last_run, "plate", None)
             last_room = last_run.room_number
 
         geometry = getattr(getattr(analyzer, "camera", None), "geometry", None)
@@ -352,7 +504,6 @@ def _write_status_json(status_file: str, coordinator, analyzers, consumer, clip_
             "inference_ms": cam.inference_ms_last,
             "active_tracks": int(len(cam.active_track_ids)),
             "last_event_type": last_event_type,
-            "last_plate": last_plate,
             "last_room": last_room,
             "last_error": cam.last_error
         }
@@ -378,8 +529,17 @@ def _write_status_json(status_file: str, coordinator, analyzers, consumer, clip_
         "review_pending": int(review_pending),
         "ocr_completed": int(ocr_completed),
         "ocr_session_counts": cons_status.ocr_counts,
+        "durable_queue": coordinator._event_queue.stats()
+        if hasattr(coordinator._event_queue, "stats")
+        else {},
+        "frame_buffer": consumer.frame_buffer.stats() if consumer.frame_buffer else {},
         "clip_jobs_pending": int(clip_pending),
-        "cameras": camera_data
+        "clip_metrics": (
+            clip_manager.stats()
+            if clip_manager and hasattr(clip_manager, "stats")
+            else {}
+        ),
+        "cameras": camera_data,
     }
 
     try:
@@ -388,28 +548,46 @@ def _write_status_json(status_file: str, coordinator, analyzers, consumer, clip_
         print(f"[RUNNER] Escritura status JSON fallo: {exc}")
 
 
-def _write_stopped_status_json(status_file: str):
+def _write_stopped_status_json(
+    status_file: str,
+    *,
+    clean=True,
+    clip_metrics=None,
+    clip_pending=None,
+):
     try:
         status_dict = {
             "updated_at": datetime.now().isoformat(),
-            "running": False,
+            "running": False if clean else None,
+            "shutdown_clean": clean,
+            "shutdown_state": "STOPPED" if clean else "FAILED",
             "model_loads": 0,
             "events_saved": 0,
             "visits_open": 0,
             "review_pending": 0,
             "ocr_completed": 0,
-            "clip_jobs_pending": 0,
+            "clip_jobs_pending": clip_pending,
+            "clip_metrics": clip_metrics,
             "cameras": {}
         }
         atomic_write_json(status_file, status_dict)
+        return True
     except Exception as exc:
         print(f"[RUNNER] Escritura stopped status fallo: {exc}")
+        return False
 
 
 def _stop_streams(coordinator) -> bool:
     ok = True
     for context in coordinator.contexts:
-        stopped = context.stream.stop()
+        try:
+            stopped = context.stream.stop()
+        except Exception:
+            stopped = False
+            logging.getLogger(__name__).exception(
+                "shutdown_stream_failed camera=%s",
+                context.camera_id,
+            )
         print(f"[RUNNER] {context.camera_id} stream detenido correctamente" if stopped else f"[RUNNER] ERROR {context.camera_id} no terminó")
         ok = ok and stopped
     return ok

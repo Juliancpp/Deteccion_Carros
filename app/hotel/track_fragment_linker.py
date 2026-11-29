@@ -41,7 +41,17 @@ class TrackFragmentLinker:
     def get_linked_track_ids(self, camera_id: str, logical_id: int) -> set[int]:
         with self._lock:
             key = (camera_id, int(logical_id))
-            return self._reverse_map.get(key, {int(logical_id)})
+            return set(self._reverse_map.get(key, {int(logical_id)}))
+
+    def forget(self, camera_id, track_id):
+        with self._lock:
+            logical = self._logical_map.pop((camera_id, track_id), None)
+            key = (camera_id, logical)
+            if key in self._reverse_map:
+                self._reverse_map[key].discard(track_id)
+                if not self._reverse_map[key]:
+                    del self._reverse_map[key]
+            self._inactive_tracks=[h for h in self._inactive_tracks if (h.camera_id,h.track_id)!=(camera_id,track_id)]
 
     def register_track_active(self, camera_id: str, track_id: int, vehicle_class: str, bbox: tuple[int, int, int, int], movement: str, frame_width: int = 960, frame_height: int = 540) -> int:
         """

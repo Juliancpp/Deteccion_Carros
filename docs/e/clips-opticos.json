@@ -1,0 +1,11 @@
+{
+  "clips": 2,
+  "frames": 35,
+  "frames_per_clip": {
+    "16": 1,
+    "19": 1
+  },
+  "opaque_names": true,
+  "monotonic_pts": true,
+  "camera_marker_every_frame": true
+}

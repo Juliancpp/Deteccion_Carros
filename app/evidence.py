@@ -10,6 +10,7 @@ from typing import Optional
 
 import cv2
 import numpy as np
+from app.runtime import atomic_write_jpeg
 from app.safety import safe_crop
 
 try:
@@ -53,7 +54,7 @@ class EvidenceCapture:
         filepath = self._build_filepath(event)
 
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
-        if not cv2.imwrite(filepath, annotated):
+        if not atomic_write_jpeg(filepath, annotated,quality=95):
             raise RuntimeError(f"No se pudo guardar evidencia: {filepath}")
 
         return filepath

@@ -73,3 +73,4 @@ class HotelVehicleEvent:
     ocr_diagnostics_json: str | None = None
     capture_session: str | None = None
     physical_track_id: int | None = None
+    clip_status: str = "DISABLED"

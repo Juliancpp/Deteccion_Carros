@@ -89,6 +89,20 @@ class VehicleDetector:
             print(f"[↓] Descargando yolo11n.pt automáticamente...")
 
         self.model = YOLO(model_source)
+        threads = os.environ.get("HOTEL_TORCH_THREADS", "").strip()
+        if threads:
+            import torch
+
+            limit = int(threads)
+            if limit < 1 or limit > (os.cpu_count() or 1):
+                raise ValueError("HOTEL_TORCH_THREADS fuera del rango de CPU disponibles")
+
+            def apply_thread_limit(_predictor):
+                # Ultralytics initializes its CPU predictor after constructing the model.
+                if torch.get_num_threads() != limit:
+                    torch.set_num_threads(limit)
+
+            self.model.add_callback("on_predict_start", apply_thread_limit)
         VehicleDetector.model_load_count += 1
 
         # Forzar uso de CPU

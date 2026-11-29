@@ -3,6 +3,7 @@ import hashlib
 import ast
 from html.parser import HTMLParser
 import json
+import os
 from pathlib import Path
 import re
 import socket
@@ -107,7 +108,8 @@ def browser_page(client, runtime_fixture):
     assert server.started
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            engine = {"chromium": p.chromium, "firefox": p.firefox, "webkit": p.webkit}[os.getenv("HOTEL_TEST_BROWSER", "chromium")]
+            browser = engine.launch(headless=True, executable_path=os.getenv("HOTEL_TEST_BROWSER_PATH"))
             page = browser.new_page()
             # The six isolated events are dated September 1. Keep polling timers real.
             page.clock.set_fixed_time("2026-09-15T12:00:00Z")

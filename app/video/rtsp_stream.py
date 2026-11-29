@@ -135,6 +135,7 @@ class RTSPStream:
         self._thread: threading.Thread | None = None
         self._capture: Any = None
         self._latest_frame: LatestFrame | None = None
+        self._clip_frame_sink = None
         self._running = False
         self._connected = False
         self._frame_sequence = 0
@@ -474,22 +475,48 @@ class RTSPStream:
             count,
         )
 
+    def set_clip_frame_sink(self, sink):
+        with self._lock:
+            self._clip_frame_sink = sink
+
     def _store_frame(self, frame: Any) -> None:
         captured_at = _utc_now()
         frame_time = time.monotonic()
+
         with self._lock:
             self._frame_sequence += 1
-            self._latest_frame = LatestFrame(
+
+            latest = LatestFrame(
                 frame=frame.copy(),
                 captured_at=captured_at,
                 sequence=self._frame_sequence,
-                generation=(self._reconnect_count, self._loop_count),
+                generation=(
+                    self._reconnect_count,
+                    self._loop_count,
+                ),
             )
+
+            sink = self._clip_frame_sink
+
+        # Admitir evidencia antes de publicar el frame
+        # para inferencia. No espera escrituras SQLite.
+        if sink is not None:
+            try:
+                sink(latest, frame_time)
+            except Exception:
+                logger.exception(
+                    "camera=%s event=clip_capture_failed",
+                    self.camera_settings.camera_id,
+                )
+
+        with self._lock:
+            self._latest_frame = latest
             self._last_frame_at = captured_at
             self._connected = True
             self._consecutive_read_failures = 0
             self._last_error = None
             self._update_capture_fps(frame_time)
+
         self._connected_event.set()
 
     def _update_capture_fps(self, frame_time: float) -> None:

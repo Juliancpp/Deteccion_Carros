@@ -2,6 +2,8 @@
 # Copiar a /etc/nginx/sites-available/deteccion-carros y crear enlace simbólico en sites-enabled
 
 server {
+    # Los filtros del historial pueden contener matrículas.
+    access_log off;
     listen 80;
     server_name _; # O ip del servidor / nombre DNS
 

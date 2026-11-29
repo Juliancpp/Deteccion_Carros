@@ -253,7 +253,7 @@ interna se construye con usuario y password escapados correctamente, pero en
 logs debe verse como:
 
 ```text
-rtsp://detector:***@192.168.0.100:554/Streaming/Channels/101
+rtsp://example-user:***@192.0.2.10:554/Streaming/Channels/101
 ```
 
 Advertencias de seguridad:

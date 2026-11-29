@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,12 +33,7 @@ def atomic_write_json(path: str | Path, payload: dict[str, Any]) -> None:
 
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_name(target.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, indent=2, ensure_ascii=False)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(tmp, target)
+    write_private_bytes(target, json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8"))
 
 
 def atomic_write_jpeg(path: str | Path, frame: np.ndarray, quality: int = 85) -> bool:
@@ -48,13 +44,21 @@ def atomic_write_jpeg(path: str | Path, frame: np.ndarray, quality: int = 85) ->
     ok, data = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, int(quality)])
     if not ok or data is None or data.size == 0:
         return False
-    tmp = target.with_name(target.name + ".tmp")
-    with open(tmp, "wb") as handle:
-        handle.write(data.tobytes())
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(tmp, target)
+    write_private_bytes(target,data)
     return True
+
+
+def write_private_bytes(target: Path, data: bytes) -> None:
+    fd, tmp = tempfile.mkstemp(dir=target.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, target)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 @dataclass(frozen=True)

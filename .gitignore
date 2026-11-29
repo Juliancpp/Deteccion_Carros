@@ -65,3 +65,26 @@ dist/deteccion-carros-private.tar.gz.sha256
 /backups/
 *.bak.*
 *.backup_before_*
+
+# Cola privada de cruces, contiene evidencias temporales
+/database/pending_crossings/
+
+# E6 - Persistencia y evidencias privadas
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+/data/clips/
+/database/clip_spool/
+/data/clip_spool/
+/clip_spool/
+
+# Geometrias privadas de cada instalacion
+/config/geometry/A1.json
+/config/geometry/A5.json

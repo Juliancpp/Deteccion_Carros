@@ -41,25 +41,28 @@ def selection(filters):
         category = "review_pending"
     base, args = visits.query(category, filters.month)
     # Category and monthly anchor are shared with the four C2 indicators.
-    sql = (
-        """ FROM (SELECT k.id,k.kind,k.instant,k.pending,v.entry_event_id,v.exit_event_id,
-        v.entry_at,v.exit_at,v.association_id,v.association_origin,v.exceptional_reason,
-        coalesce(v.camera_id,r.camera) camera_id, d.camera_id exit_camera,
-        coalesce(v.plate_manual,v.plate) plate,v.plate plate_original,v.plate_manual,
-        v.plate_status,v.plate_confidence,coalesce(v.room_number,r.number) room_number,
-        e.source,CASE WHEN k.kind='room_review' THEN 'HABITACION_SIN_ASIGNAR'
+    if category == "review_pending":
+        anchor = "k"
+        camera, room = "coalesce(v.camera_id,r.camera)", "coalesce(v.room_number,r.number)"
+        source = (
+            "(SELECT id,kind,instant,pending" + base + ") k LEFT JOIN current_visits v ON k.id=v.id"
+            " LEFT JOIN visit_rooms r ON k.kind='room_review' AND r.id=CAST(substr(k.id,13) AS INTEGER)"
+        )
+    else:
+        anchor = "v"
+        camera, room = "v.camera_id", "v.room_number"
+        source = "(SELECT *" + base + ") v"
+    sql = f""" FROM (SELECT {anchor}.id,{anchor}.kind,{anchor}.instant,{anchor}.pending,
+        v.entry_event_id,v.exit_event_id,v.entry_at,v.exit_at,v.association_id,v.association_origin,v.exceptional_reason,
+        {camera} camera_id, d.camera_id exit_camera,coalesce(v.plate_manual,v.plate) plate,
+        v.plate plate_original,v.plate_manual,v.plate_status,v.plate_confidence,{room} room_number,
+        e.source,CASE WHEN {anchor}.kind='room_review' THEN 'HABITACION_SIN_ASIGNAR'
         WHEN v.exceptional_reason IS NOT NULL THEN 'CIERRE_EXCEPCIONAL'
-        WHEN k.kind='exit' THEN 'SALIDA_HUERFANA' WHEN k.kind='unknown' THEN 'SIN_RESOLVER'
+        WHEN v.kind='exit' THEN 'SALIDA_HUERFANA' WHEN v.kind='unknown' THEN 'SIN_RESOLVER'
         WHEN v.exit_event_id IS NOT NULL THEN 'COMPLETADA'
         WHEN v.room_number IS NOT NULL THEN 'HABITACION_CONFIRMADA' ELSE 'ACTIVA' END state
-        FROM (SELECT id,kind,instant,pending"""
-        + base
-        + """) k
-        LEFT JOIN current_visits v ON k.id=v.id
-        LEFT JOIN hotel_vehicle_events e ON e.event_id=v.id
-        LEFT JOIN hotel_vehicle_events d ON d.event_id=v.exit_event_id
-        LEFT JOIN visit_rooms r ON k.kind='room_review' AND r.id=CAST(substr(k.id,13) AS INTEGER)) WHERE 1=1"""
-    )
+        FROM {source} LEFT JOIN hotel_vehicle_events e ON e.event_id=v.id
+        LEFT JOIN hotel_vehicle_events d ON d.event_id=v.exit_event_id) WHERE 1=1"""
     if filters.date_from and filters.date_to and filters.date_to < filters.date_from:
         raise ValueError("La fecha final debe ser igual o posterior a la inicial")
     if filters.date_to == date.max:

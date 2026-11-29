@@ -292,7 +292,7 @@ def main():
                         print(f"[EVIDENCIA] {evidence_path}")
                     print("[OCR]")
                     print(f"Vehículo ID {event['vehicle_id']}")
-                    print(f"Placa: {event['placa'] or 'No detectada'}")
+                    print("OCR con lectura" if event["placa"] else "OCR sin lectura")
                     print(f"Confianza: {event['confianza'] or 0}")
                     print(f"[DB] Evento guardado ID: {event_id}")
 
