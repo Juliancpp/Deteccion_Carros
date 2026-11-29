@@ -240,7 +240,7 @@ def test_health_safe_and_api_does_not_import_yolo_or_rtsp(monkeypatch):
     assert "rtsp://" not in str(health).lower()
     probe = subprocess.run(
         [
-            str(PROJECT_ROOT / "venv/bin/python"),
+            sys.executable,
             "-c",
             "import sys, app.api; print('app.detector' in sys.modules, 'app.video.rtsp_stream' in sys.modules)",
         ],
@@ -248,6 +248,7 @@ def test_health_safe_and_api_does_not_import_yolo_or_rtsp(monkeypatch):
         text=True,
         stdout=subprocess.PIPE,
     )
+    assert probe.returncode == 0
     assert probe.stdout.strip() == "False False"
 
 

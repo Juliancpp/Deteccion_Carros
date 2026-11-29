@@ -1,6 +1,7 @@
 [Unit]
 Description=Dashboard Web & API REST - Hotel MVP
 After=network.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -11,7 +12,6 @@ Environment=PYTHONFAULTHANDLER=1
 ExecStart=REPLACE_WORKING_DIR/venv/bin/uvicorn app.api:app --host 0.0.0.0 --port 8000 --workers 1 --no-access-log
 Restart=always
 RestartSec=5
-StartLimitIntervalSec=0
 KillSignal=SIGTERM
 TimeoutStopSec=90
 

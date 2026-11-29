@@ -1,0 +1,164 @@
+{
+  "generated_at": "2026-11-29T01:41:05.396151+00:00",
+  "environment": "Fedora desktop - CPU only",
+  "branch": "fix/estabilizacion-integral",
+  "base_commit": "f754cd104388afebc159c62998d9cb3d8f4a77d6",
+  "unique_tests_passed": 647,
+  "pytest": {
+    "full": {
+      "tests": 635,
+      "passed": 633,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 2
+    },
+    "geometry": {
+      "tests": 5,
+      "passed": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "chromium": {
+      "tests": 34,
+      "passed": 34,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "firefox": {
+      "tests": 9,
+      "passed": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "final": {
+      "tests": 655,
+      "passed": 655,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "duration_seconds": 63.0,
+      "junit_sha256": "8dd46462781a074abc7445f1844ad1e834ff6f229bbee6d6a33595fd56d5f5fc"
+    }
+  },
+  "security": {
+    "archive_sha256": "e91cee19bf60b28a17eee9e8d2cf1b25dd2018ef9b58af050ef3e87c1ef620e0",
+    "packages": 78,
+    "active_advisories_scanned": 26467,
+    "matches": {},
+    "manual_review": []
+  },
+  "restore": {
+    "databases": 4,
+    "media_files": 242,
+    "verified_files": 246,
+    "relocated_column_rows": 600,
+    "functional_media": {
+      "status": "PASS",
+      "events": 120,
+      "verified_http_responses": 480,
+      "photos": 120,
+      "clips": 120,
+      "ocr_frames": 120,
+      "legacy_photos": 120
+    },
+    "functional_reports": {
+      "status": "PASS",
+      "month": "2026-11",
+      "indicators": {
+        "visits_completed": 0,
+        "entries_unpaired": 60,
+        "exits_unpaired": 60,
+        "review_pending": 120
+      }
+    },
+    "automated": {
+      "status": "PASS",
+      "files": 246,
+      "databases": 4,
+      "media": 242,
+      "relocated_columns": {
+        "eventos.imagen": 120,
+        "hotel_vehicle_events.evidence_path": 120,
+        "hotel_vehicle_events.clip_path": 120,
+        "hotel_clip_results.path": 120,
+        "visit_rooms.evidence_path": 0,
+        "hotel_vehicle_events.ocr_diagnostics_json": 120
+      },
+      "relocated_rows": 600
+    },
+    "automated_tests_passed": 12,
+    "backup_files_unchanged": 246,
+    "restored_files_unchanged": 246
+  },
+  "production_authorized": false,
+  "status": "LOCAL_VALIDATION_PASS",
+  "load_validation": {
+    "scenario": "E5.9 synthetic local replay",
+    "duration_seconds": 3600.5,
+    "events_admitted": 120,
+    "events_persisted": 120,
+    "clips_ready": 120,
+    "lost_events": 0,
+    "duplicate_events": 0,
+    "dropped_frames": 0,
+    "fps_A1": 4.92,
+    "fps_A5": 4.93,
+    "torch_threads": 2,
+    "shutdown_clean": true,
+    "status": "PASS"
+  },
+  "geometry_review": {
+    "A1": "APPROVED_BY_OPERATOR",
+    "A5": "APPROVED_BY_OPERATOR",
+    "source": "local snapshots",
+    "live_camera_validation": false
+  },
+  "production_blockers": [
+    "Credential rotation and revocation",
+    "Production backup and rollback",
+    "Xeon performance acceptance",
+    "Real camera and OCR acceptance"
+  ],
+  "geometry_privacy": {
+    "private_files_preserved": true,
+    "private_files_removed_from_index": true,
+    "synthetic_examples": 2,
+    "tests_without_private_geometry": 647,
+    "status": "PASS"
+  },
+  "public_release_blockers": [
+    "Historical Git secrets and private configurations",
+    "Multimedia privacy and redistribution rights"
+  ],
+  "final_restore": {
+    "status": "PASS",
+    "files": 246,
+    "databases": 4,
+    "media": 242,
+    "relocated_columns": {
+      "eventos.imagen": 120,
+      "hotel_vehicle_events.evidence_path": 120,
+      "hotel_vehicle_events.clip_path": 120,
+      "hotel_clip_results.path": 120,
+      "visit_rooms.evidence_path": 0,
+      "hotel_vehicle_events.ocr_diagnostics_json": 120
+    },
+    "relocated_rows": 600,
+    "security_tests_passed": 20,
+    "backup_hashes_verified": 246,
+    "undeclared_files_after_restore": 0,
+    "failure_markers": 0
+  },
+  "local_validation_status": "PASS",
+  "candidate_fingerprint": {
+    "algorithm": "sha256",
+    "files": 242,
+    "excluded": [
+      "docs/e/validacion-final.json"
+    ],
+    "digest": "e63acfaee9cbd3b3c1105a106e7ba3cc67811d0fe819baa0cb32ff517bfe49ea"
+  }
+}

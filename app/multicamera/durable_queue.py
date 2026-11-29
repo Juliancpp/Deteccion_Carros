@@ -10,11 +10,16 @@ import os
 from pathlib import Path
 import queue
 import sqlite3
+import threading
+import logging
 import time
 
 import numpy as np
 
 from .event_candidate import EventCandidate
+
+
+logger = logging.getLogger(__name__)
 
 
 class DurableEventQueue:
@@ -26,6 +31,7 @@ class DurableEventQueue:
         self.buffer = buffer
         self.max_bytes = max_bytes
         self.max_jobs = max_jobs
+        self._write_lock = threading.Lock()
         self.path = self.directory / "crossings.db"
         self.lock = (self.directory / "runner.lock").open("a")
         try:
@@ -43,12 +49,101 @@ class DurableEventQueue:
             self.lock.close()
             raise
 
+    @staticmethod
+    def _is_transient_lock(exc):
+        code = getattr(exc, "sqlite_errorcode", None)
+        return (
+            isinstance(exc, sqlite3.OperationalError)
+            and isinstance(code, int)
+            and (code & 0xff) in (
+                sqlite3.SQLITE_BUSY,
+                sqlite3.SQLITE_LOCKED,
+            )
+        )
+
+    def _open_connection(self, *, readonly=False):
+        started = time.monotonic()
+        deadline = started + 10.0
+        delay = 0.025
+        attempts = 0
+
+        while True:
+            attempts += 1
+            conn = None
+
+            try:
+                remaining = deadline - time.monotonic()
+                timeout = max(0.001, min(0.25, remaining))
+
+                if readonly:
+                    conn = sqlite3.connect(
+                        self.path.resolve().as_uri() + "?mode=ro",
+                        uri=True,
+                        timeout=timeout,
+                    )
+                    conn.execute("PRAGMA query_only=ON")
+                else:
+                    conn = sqlite3.connect(
+                        self.path,
+                        timeout=timeout,
+                    )
+                    conn.execute("PRAGMA synchronous=FULL")
+                    conn.execute("PRAGMA secure_delete=ON")
+
+                conn.execute("PRAGMA busy_timeout=5000")
+
+                if attempts > 1:
+                    logger.warning(
+                        "durable_queue_connection_recovered "
+                        "readonly=%s attempts=%s elapsed_ms=%.2f",
+                        readonly,
+                        attempts,
+                        (time.monotonic() - started) * 1000,
+                    )
+
+                return conn
+
+            except BaseException as exc:
+                if conn is not None:
+                    conn.close()
+
+                if not self._is_transient_lock(exc):
+                    raise
+
+                remaining = deadline - time.monotonic()
+
+                if remaining <= 0:
+                    logger.error(
+                        "durable_queue_connection_exhausted "
+                        "readonly=%s attempts=%s",
+                        readonly,
+                        attempts,
+                    )
+                    raise
+
+                time.sleep(min(delay, remaining))
+                delay = min(delay * 2, 0.25)
+
     @contextmanager
     def connection(self):
-        with closing(sqlite3.connect(self.path, timeout=2)) as c, c:
-            c.execute("PRAGMA synchronous=FULL")
-            c.execute("PRAGMA secure_delete=ON")
+        # Serialize local writers through transaction commit/rollback.
+        with self._write_lock:
+            with closing(self._open_connection()) as c, c:
+                yield c
+
+    @contextmanager
+    def read_connection(self):
+        # Monitoring cannot modify the durable inbox.
+        with closing(self._open_connection(readonly=True)) as c:
             yield c
+
+    def completed_ids(self):
+        with self.read_connection() as c:
+            return tuple(
+                row[0] for row in c.execute(
+                    "SELECT id FROM jobs WHERE state='completed'"
+                )
+            )
 
     def close(self):
         self.lock.close()
@@ -135,7 +230,7 @@ class DurableEventQueue:
                 )
 
     def qsize(self):
-        with self.connection() as c:
+        with self.read_connection() as c:
             return c.execute("SELECT count(*) FROM jobs WHERE state='pending'").fetchone()[0]
 
     def empty(self):
@@ -148,5 +243,15 @@ class DurableEventQueue:
             ).rowcount
 
     def stats(self):
-        with self.connection() as c:
+        with self.read_connection() as c:
             return dict(c.execute("SELECT state,count(*) FROM jobs GROUP BY state"))
+
+    def get_job_state(self, event_id):
+        """Consultar admisión sin cargar imágenes ni modificar el evento."""
+        with self.read_connection() as c:
+            row = c.execute(
+                "SELECT state FROM jobs WHERE id=?",
+                (event_id,),
+            ).fetchone()
+
+            return row[0] if row else None

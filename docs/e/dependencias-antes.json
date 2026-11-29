@@ -47,15 +47,5 @@
       }
     ]
   },
-  "manual_review": [
-    "PYSEC-2025-189",
-    "PYSEC-2025-190",
-    "PYSEC-2025-192",
-    "PYSEC-2025-193",
-    "PYSEC-2025-194",
-    "PYSEC-2025-195",
-    "PYSEC-2025-196",
-    "PYSEC-2025-197",
-    "PYSEC-2025-210"
-  ]
+  "manual_review": []
 }

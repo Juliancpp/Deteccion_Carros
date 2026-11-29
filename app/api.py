@@ -560,6 +560,8 @@ def event_media(ev):
         **{k: ev.get(k) for k in fields},
         "evidence_url": prefix + "photo" if ev["evidence_path"] else None,
         "clip_url": prefix + "clip" if ev["clip_path"] else None,
+        "clip_status": ev.get("clip_status"),
+        "clip_error": ev.get("clip_error"),
         "ocr_diagnostics": {"engine_status": engine, "frames": frames},
     }
 

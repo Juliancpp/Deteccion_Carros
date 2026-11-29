@@ -1,0 +1,17 @@
+{
+  "complete": {"events":[["in",0,{}],["out",60,{"departure":true}]],"links":{"in":"out"},"open":[],"orphan":[]},
+  "entry_without_plate": {"events":[["in",0,{"plate":null,"plate_status":"NO_LEGIBLE"}]],"links":{},"open":["in"],"orphan":[]},
+  "partial": {"events":[["in",0,{"plate":null,"plate_status":"PARCIAL"}],["out",60,{"departure":true,"plate":null,"plate_status":"PARCIAL"}]],"links":{},"open":["in"],"orphan":["out"]},
+  "low_confidence": {"events":[["in",0,{"plate_status":"PROBABLE","plate_confidence":0.2}],["out",60,{"departure":true}]],"links":{},"open":["in"],"orphan":["out"]},
+  "orphan_exit": {"events":[["out",0,{"departure":true}]],"links":{},"open":[],"orphan":["out"]},
+  "simultaneous": {"events":[["in-a",0,{"room_number":3}],["in-b",0,{"room_number":2,"plate":"TST6312","physical_track_id":9}],["out-a",60,{"departure":true,"room_number":3}],["out-b",60,{"departure":true,"room_number":2,"plate":"TST6312"}]],"links":{"in-a":"out-a","in-b":"out-b"},"open":[],"orphan":[]},
+  "repeated_plate": {"events":[["in-a",0,{}],["out-a",30,{"departure":true}],["in-b",60,{}],["out-b",90,{"departure":true}]],"links":{"in-a":"out-a","in-b":"out-b"},"open":[],"orphan":[]},
+  "ambiguous": {"events":[["in-a",0,{}],["in-b",5,{"physical_track_id":9}],["out",60,{"departure":true}]],"links":{},"open":["in-a","in-b"],"orphan":["out"]},
+  "duplicate": {"events":[["in",0,{}],["in",0,{}],["out",60,{"departure":true}],["out",60,{"departure":true}]],"links":{"in":"out"},"open":[],"orphan":[]},
+  "restart": {"restart_after":"in","events":[["in",0,{}],["out",60,{"departure":true}]],"links":{"in":"out"},"open":[],"orphan":[]},
+  "reconnect_without_plate": {"events":[["in",0,{"plate":null,"plate_status":"NO_LEGIBLE"}],["out",30,{"departure":true,"camera_id":"A1","plate":null,"plate_status":"NO_LEGIBLE","capture_session":"new-session"}]],"links":{},"open":["in"],"orphan":["out"]},
+  "room_change": {"events":[["in",0,{}]],"room_correction":4,"links":{},"open":["in"],"orphan":[]},
+  "manual_plate": {"events":[["in",0,{"plate":null,"plate_status":"PARCIAL"}]],"plate_correction":"TST0123","links":{},"open":["in"],"orphan":[]},
+  "backward_no_crossing": {"events":[],"links":{},"open":[],"orphan":[]},
+  "stationary_no_crossing": {"events":[],"links":{},"open":[],"orphan":[]}
+}

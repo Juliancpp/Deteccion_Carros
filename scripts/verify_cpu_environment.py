@@ -1,4 +1,5 @@
 """Verify the locked CPU profile, including its single documented metadata exception."""
+
 import importlib.metadata as metadata
 import sqlite3
 import subprocess
@@ -24,15 +25,32 @@ def verify():
     ok, jpg = cv2.imencode(".jpg", np.zeros((20, 20, 3), np.uint8))
     if not ok or cv2.imdecode(jpg, cv2.IMREAD_COLOR).shape != (20, 20, 3):
         raise RuntimeError("Falló el recorrido JPEG")
-    check = subprocess.run([sys.executable, "-m", "pip", "check"], text=True, stdout=subprocess.PIPE)
+    check = subprocess.run(
+        [sys.executable, "-m", "pip", "check"], text=True, stdout=subprocess.PIPE
+    )
     if check.returncode:
         known = "easyocr 1.7.2 requires opencv-python-headless, which is not installed."
         if check.stdout.strip() != known or metadata.version("easyocr") != "1.7.2":
             raise RuntimeError(check.stdout.strip() or "pip check falló")
         print("Excepción de metadatos documentada:", known)
-    print("Python", sys.version.split()[0], "SQLite", sqlite3.sqlite_version, "Torch", torch.__version__,
-          "torchvision", torchvision.__version__, "cv2", cv2.__version__, "FastAPI", fastapi.__version__,
-          "EasyOCR", easyocr.__version__, "Ultralytics", ultralytics.__version__)
+    print(
+        "Python",
+        sys.version.split()[0],
+        "SQLite",
+        sqlite3.sqlite_version,
+        "Torch",
+        torch.__version__,
+        "torchvision",
+        torchvision.__version__,
+        "cv2",
+        cv2.__version__,
+        "FastAPI",
+        fastapi.__version__,
+        "EasyOCR",
+        easyocr.__version__,
+        "Ultralytics",
+        ultralytics.__version__,
+    )
 
 
 if __name__ == "__main__":

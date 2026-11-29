@@ -41,7 +41,7 @@ def main():
         ).items():
             env[f"CAMERA_{cam}_{key}"] = value
         if args.geometry:
-            env[f"CAMERA_{cam}_GEOMETRY_FILE"] = str(root / f"config/geometry/{cam}.json")
+            env[f"CAMERA_{cam}_GEOMETRY_FILE"] = str(root / f"config/geometry/{cam}.example.json")
     settings = load_settings(environ=env)
     timings = defaultdict(list)
 

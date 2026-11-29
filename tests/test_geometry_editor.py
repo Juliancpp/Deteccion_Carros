@@ -20,7 +20,7 @@ from scripts.geometry_editor import (
 
 @pytest.mark.parametrize("camera,rooms", [("A1", [1, 2, 3]), ("A5", [4, 5, 6])])
 def test_session_preserves_calibration_and_unfinished_work(tmp_path, camera, rooms):
-    initial = Layout.load(ROOT / f"config/geometry/{camera}.json", camera)
+    initial = Layout.load(ROOT / f"config/geometry/{camera}.example.json", camera)
     d = Drawing(initial)
     assert d.layout() == initial
     assert {f["id"] for f in d.figures if f["kind"] == "approach"} == {f"aprox-{i}" for i in rooms}
@@ -72,7 +72,8 @@ def test_desktop_gestures_and_expiry(tmp_path, camera):
     root.withdraw()
     try:
         session = tmp_path / camera
-        e = open_session(root, camera, np.full((320, 640, 3), 70, np.uint8), session)
+        config = ROOT / f"config/geometry/{camera}.example.json"
+        e = open_session(root, camera, np.full((320, 640, 3), 70, np.uint8), session, config=config)
         root.update()
         assert e.clock_label.cget("text") == "05:00"
 

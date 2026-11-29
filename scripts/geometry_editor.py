@@ -448,7 +448,11 @@ def open_session(parent, camera, frame, directory, config=None, draft=None, edit
     if draft:
         drawing = read_draft(draft, camera)
     else:
-        drawing = Drawing(Layout.load(config or ROOT / f"config/geometry/{camera}.json", camera))
+        if config is None:
+            local = ROOT / f"config/geometry/{camera}.json"
+            example = ROOT / f"config/geometry/{camera}.example.json"
+            config = local if local.is_file() else example
+        drawing = Drawing(Layout.load(config, camera))
     if edit:
         matches = [i for i, f in enumerate(drawing.figures) if f["id"] == edit["id"]]
         if matches:

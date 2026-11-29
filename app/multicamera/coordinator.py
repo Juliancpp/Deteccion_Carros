@@ -28,6 +28,7 @@ from app.passage.corridor_detector import PassageCorridorDetector, PassageConfir
 from app.settings import CameraSettings, DVRSettings
 from app.tracker import VehicleTracker
 from app.video.rtsp_stream import RTSPStream
+from app.media.clip_sampler import ClipFrameSampler
 
 
 @dataclass(frozen=True)
@@ -184,11 +185,29 @@ class MultiCameraCoordinator:
             for context in self.contexts:
                 streams_stopped = context.stream.stop() and streams_stopped
 
+        lifecycle_ok = True
+
         if scheduler_stopped:
+            for context in self.contexts:
+                try:
+                    self._flush_clip_lifecycle(context)
+                except Exception:
+                    lifecycle_ok = False
+                    logger.exception(
+                        "camera=%s event=clip_final_flush_failed",
+                        context.camera_id,
+                    )
+
             with self._lock:
                 self._running = False
+
             self._stopped_event.set()
-        return scheduler_stopped and streams_stopped
+
+        return (
+            scheduler_stopped
+            and streams_stopped
+            and lifecycle_ok
+        )
 
     def is_running(self) -> bool:
         with self._lock:
@@ -279,6 +298,224 @@ class MultiCameraCoordinator:
         interval = 1.0 / max(context.target_fps, 0.001)
         return now - context.last_inference_start >= interval
 
+
+
+    def set_clip_lifecycle(self, lifecycle):
+        """Configurar antes de iniciar el coordinador."""
+        self._clip_lifecycle = lifecycle
+
+    def _reserve_clip(self, event):
+        lifecycle = getattr(self, "_clip_lifecycle", None)
+
+        if lifecycle is None:
+            return False
+
+        try:
+            return lifecycle.on_crossing(
+                event.event_id,
+                event.camera_id,
+                event.session_id,
+                event.track_id,
+                event.direction,
+                event.captured_at,
+            )
+        except Exception:
+            logger.exception(
+                "camera=%s event=clip_reservation_failed",
+                event.camera_id,
+            )
+            return False
+
+    def _notify_clip_rooms(self, events):
+        lifecycle = getattr(self, "_clip_lifecycle", None)
+
+        if lifecycle is None:
+            return
+
+        for event in events:
+            if event.event_type != "ROOM_ENTRY":
+                continue
+
+            try:
+                lifecycle.on_room_entry(
+                    event.camera_id,
+                    event.session_id,
+                    event.track_id,
+                    event.occurred_at,
+                )
+            except Exception:
+                logger.exception(
+                    "camera=%s event=clip_room_failed",
+                    event.camera_id,
+                )
+
+    def _advance_clip_lifecycle(
+        self, context, captured_at, *, force=False
+    ):
+        lifecycle = getattr(self, "_clip_lifecycle", None)
+
+        if lifecycle is None:
+            return 0
+
+        # Evitar consultas SQLite por cada inferencia.
+        # Las reservas y confirmaciones de habitación
+        # continúan ejecutándose inmediatamente.
+        context._clip_latest_capture = (
+            context.session_id,
+            captured_at,
+        )
+
+        previous = getattr(
+            context, "_clip_last_advance", None
+        )
+
+        if not force and previous is not None:
+            previous_session, previous_at = previous
+
+            if previous_session == context.session_id:
+                elapsed = (
+                    captured_at - previous_at
+                ).total_seconds()
+
+                if 0 <= elapsed < 1.0:
+                    return 0
+
+        try:
+            result = lifecycle.advance(
+                context.camera_id,
+                context.session_id,
+                captured_at,
+            )
+
+            # Actualizar solamente después de una consulta exitosa.
+            context._clip_last_advance = (
+                context.session_id,
+                captured_at,
+            )
+
+            return result
+        except Exception:
+            logger.exception(
+                "camera=%s event=clip_advance_failed",
+                context.camera_id,
+            )
+
+            if force:
+                raise
+
+            return 0
+
+    def _flush_clip_lifecycle(self, context):
+        """Sellar ventanas vencidas usando tiempo observado."""
+        latest = getattr(
+            context, "_clip_latest_capture", None
+        )
+
+        if latest is None:
+            return 0
+
+        session_id, captured_at = latest
+
+        if session_id != context.session_id:
+            return 0
+
+        return self._advance_clip_lifecycle(
+            context,
+            captured_at,
+            force=True,
+        )
+
+    def _interrupt_clip_session(self, context):
+        lifecycle = getattr(self, "_clip_lifecycle", None)
+
+        if lifecycle is None:
+            return 0
+
+        try:
+            self._flush_clip_lifecycle(context)
+
+            return lifecycle.interrupt_session(
+                context.camera_id,
+                context.session_id,
+            )
+        except Exception:
+            logger.exception(
+                "camera=%s event=clip_interrupt_failed",
+                context.camera_id,
+            )
+            return 0
+
+    def set_clip_writer(self, writer):
+        """Configurar antes de iniciar el coordinador."""
+        self._clip_writer = writer
+
+    def start_clip_sampling(self, fps=5):
+        self.stop_clip_sampling()
+        self._clip_samplers = {}
+
+        writer = getattr(self, "_clip_writer", None)
+
+        if writer is None:
+            return
+
+        for context in self.contexts:
+            setter = getattr(
+                context.stream,
+                "set_clip_frame_sink",
+                None,
+            )
+
+            if setter is None:
+                continue
+
+            sampler = ClipFrameSampler(
+                context.camera_id,
+                writer,
+                fps=fps,
+            )
+
+            self._clip_samplers[context.camera_id] = sampler
+            setter(sampler.submit)
+
+    def stop_clip_sampling(self):
+        samplers = getattr(self, "_clip_samplers", {})
+
+        for context in self.contexts:
+            sampler = samplers.get(context.camera_id)
+
+            if sampler is not None:
+                sampler.stop()
+                context.stream.set_clip_frame_sink(None)
+
+    def clip_sampling_stats(self):
+        return {
+            camera: sampler.stats()
+            for camera, sampler in getattr(
+                self, "_clip_samplers", {}
+            ).items()
+        }
+
+    def _submit_clip_frame(self, context, latest, frame):
+        writer = getattr(self, "_clip_writer", None)
+
+        if writer is None:
+            return False
+
+        try:
+            return writer.submit(
+                context.camera_id,
+                context.session_id,
+                latest.sequence,
+                latest.captured_at,
+                frame,
+            )
+        except Exception:
+            logger.exception(
+                "camera=%s event=clip_submit_failed",
+                context.camera_id,
+            )
+            return False
+
     def _process_camera(self, context: CameraContext, now: float) -> bool:
         stream_status = context.stream.get_status()
         self._handle_reconnect_if_needed(context, stream_status)
@@ -296,12 +533,23 @@ class MultiCameraCoordinator:
         context.source_sequence = latest.sequence
         frame = latest.frame.copy()
 
+        # Compatibilidad con streams sin captura independiente.
+        sampler = getattr(
+            self, "_clip_samplers", {}
+        ).get(context.camera_id)
+
+        if sampler is None:
+            self._submit_clip_frame(context, latest, frame)
+
         context.last_inference_start = now
         start = time.perf_counter()
         try:
             detections = self.detector.detect(frame)
         except Exception as exc:  # noqa: BLE001
             context.last_error = f"inferencia: {type(exc).__name__}"
+            self._advance_clip_lifecycle(
+                context, latest.captured_at
+            )
             logger.exception("camera=%s event=inference_error", context.camera_id)
             context.last_consumed_sequence = latest.sequence
             context.skipped_frames += skipped
@@ -322,6 +570,9 @@ class MultiCameraCoordinator:
             logger.exception("camera=%s event=tracker_error", context.camera_id)
 
         self._process_crossings(context, tracked, frame, latest, now)
+        self._advance_clip_lifecycle(
+            context, latest.captured_at
+        )
         annotated = self._annotate_frame(frame, context, tracked, inference_ms)
         result = CameraInferenceResult(
             session_id=context.session_id,
@@ -389,8 +640,11 @@ class MultiCameraCoordinator:
                         context, crossing, vehicle, frame, latest.sequence, width, height
                     )
                     self._publish_event(context, candidate)
+                self._notify_clip_rooms(events)
                 return
         self._process_passage_confirmations(context, tracked, frame, latest)
+        if geometry is not None:
+            self._notify_clip_rooms(events)
 
     def _process_passage_confirmations(self, context: CameraContext, tracked: list[dict], frame, latest) -> list[NormalizedCrossing]:
         if context.line_detector is None:
@@ -479,6 +733,7 @@ class MultiCameraCoordinator:
         )
 
     def _publish_event(self, context: CameraContext, event: EventCandidate) -> None:
+        self._reserve_clip(event)
         try:
             self._event_queue.put_nowait(event)
         except (queue.Full, OSError, sqlite3.Error, ValueError) as exc:
@@ -511,6 +766,7 @@ class MultiCameraCoordinator:
             context.last_loop_count = loop_count
 
         if reconnected or sequence_reset or loop_reset:
+            self._interrupt_clip_session(context)
             context.tracker.reset()
             if context.geometry_detector is not None:
                 context.geometry_detector.reset()
@@ -527,6 +783,19 @@ class MultiCameraCoordinator:
 
         context.last_stream_connected = stream_status.connected
         context.last_reconnect_count = stream_status.reconnect_count
+
+        sampler = getattr(
+            self, "_clip_samplers", {}
+        ).get(context.camera_id)
+
+        if sampler is not None:
+            if stream_status.connected:
+                sampler.bind(
+                    (stream_status.reconnect_count, loop_count),
+                    context.session_id,
+                )
+            else:
+                sampler.bind(None, None)
 
     def _annotate_frame(self, frame, context: CameraContext, tracked: list[dict], inference_ms: float):
         try:

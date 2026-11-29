@@ -1,6 +1,7 @@
 [Unit]
 Description=Detector Multicámara de Vehículos - Hotel MVP
 After=network.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -11,9 +12,8 @@ Environment=PYTHONFAULTHANDLER=1
 ExecStart=REPLACE_WORKING_DIR/venv/bin/python scripts/run_hotel_mvp.py --continuous --status-file data/runtime/hotel_status.json --latest-snapshots --enable-clips
 Restart=always
 RestartSec=5
-StartLimitIntervalSec=0
 KillSignal=SIGINT
-TimeoutStopSec=90
+TimeoutStopSec=360
 
 [Install]
 WantedBy=multi-user.target

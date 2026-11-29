@@ -423,7 +423,37 @@ function eventPanel(ev) {
     ),
   );
   addMedia(panel, ev.evidence_url, 'image');
-  addMedia(panel, ev.clip_url, 'video');
+  const clipLabels = {
+    READY: 'Video completo',
+    PARTIAL: 'Video parcial — requiere revisión',
+    FAILED: 'No se pudo generar el video',
+    PENDING: 'Video en procesamiento',
+    DISABLED: 'Grabación desactivada',
+  };
+
+  const clipReasons = {
+    SESSION_INTERRUPTED: 'Conexión de cámara interrumpida.',
+    PROCESS_INTERRUPTED: 'Procesamiento interrumpido.',
+    ROOM_TIMEOUT: 'No se confirmó el ingreso a la habitación.',
+    INCOMPLETE_COVERAGE: 'Faltan fotogramas en la grabación.',
+    NO_FRAMES: 'No hay fotogramas disponibles.',
+    RESERVATION_MISSING: 'No se pudo reservar la grabación.',
+    UNCONFIRMED_END: 'No se confirmó el final del recorrido.',
+  };
+
+  const clipStatus = ev.clip_status;
+  const clipLabel = clipLabels[clipStatus]
+    || 'Estado del video no disponible';
+
+  panel.append(node('p', clipLabel));
+
+  if (clipReasons[ev.clip_error]) {
+    panel.append(node('p', clipReasons[ev.clip_error]));
+  }
+
+  if (ev.clip_url) {
+    addMedia(panel, ev.clip_url, 'video');
+  }
   let readings = [];
   try {
     readings = JSON.parse(ev.plate_candidates || '[]');
@@ -725,6 +755,7 @@ function bindUI() {
     page = 1;
     refresh();
   };
+  $('monthPicker').disabled = false;
   $('filterForm').onsubmit = (e) => {
     e.preventDefault();
     selectMonth($('historyMonth').value);

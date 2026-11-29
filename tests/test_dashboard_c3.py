@@ -244,7 +244,8 @@ def test_browser_more_exits_and_missing_media(browser_page, tmp_path, monkeypatc
     page.get_by_role("link", name="Abrir historial").click()
     page.locator("#filterForm").get_by_label("Buscar").fill("entry")
     page.locator("#filterForm").get_by_role("button", name="Filtrar").click()
-    row = page.locator("#eventsTable tr").filter(has_text="ABC1234")
+    expect(page.locator("#eventsMeta")).to_have_text("2 registros")
+    row = page.locator("#eventsTable tr").filter(has=page.locator('[data-detail="entry"]'))
     row.get_by_role("button", name="Ver detalle").click()
     expect(page.locator("#modalAuditLogs")).to_contain_text("Archivo no disponible")
     page.locator("#btnCloseModal").click()
@@ -287,18 +288,29 @@ def test_login_controls_and_combined_history_filters(browser_page):
 
 def test_rendered_buttons_have_click_or_form_handler(browser_page):
     page, base = browser_page
+    page.add_init_script("""(() => {
+        const listeners = new WeakMap();
+        const register = EventTarget.prototype.addEventListener;
+        const remove = EventTarget.prototype.removeEventListener;
+        EventTarget.prototype.addEventListener = function(type, handler, options) {
+            if (handler && (type === 'click' || type === 'submit')) {
+                const types = listeners.get(this) || new Map();
+                const entries = types.get(type) || new Set();
+                entries.add(handler);
+                types.set(type, entries);
+                listeners.set(this, types);
+            }
+            return register.call(this, type, handler, options);
+        };
+        EventTarget.prototype.removeEventListener = function(type, handler, options) {
+            listeners.get(this)?.get(type)?.delete(handler);
+            return remove.call(this, type, handler, options);
+        };
+        window.qaHasHandler = (el, type) => el && (listeners.get(el)?.get(type)?.size || el['on'+type]);
+    })()""")
     browser_login(page, base)
     expect(page.locator("#eventsMeta")).to_have_text("6 registros")
-    devtools = page.context.new_cdp_session(page)
-    result = devtools.send(
-        "Runtime.evaluate",
-        {
-            "expression": """[...document.querySelectorAll('button')].filter(b =>
-                !getEventListeners(b).click?.length &&
-                !(b.type === 'submit' && b.form && getEventListeners(b.form).submit?.length)
-                ).map(b => b.textContent.trim())""",
-            "includeCommandLineAPI": True,
-            "returnByValue": True,
-        },
-    )
-    assert result["result"]["value"] == []
+    missing = page.evaluate("""[...document.querySelectorAll('button')].filter(b =>
+        !window.qaHasHandler(b, 'click') && !(b.type === 'submit' && window.qaHasHandler(b.form, 'submit'))
+    ).map(b => b.textContent.trim())""")
+    assert missing == []

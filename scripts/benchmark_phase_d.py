@@ -36,7 +36,7 @@ def run(video, fps, duration, model):
             ENABLED="true",
             TARGET_FPS=str(fps),
             VIDEO_PATH=str(video),
-            GEOMETRY_FILE=str(ROOT / f"config/geometry/{id}.json"),
+            GEOMETRY_FILE=str(ROOT / f"config/geometry/{id}.example.json"),
         ).items():
             env[f"CAMERA_{id}_{k}"] = v
     settings = load_settings(environ=env)
