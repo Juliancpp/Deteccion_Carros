@@ -297,6 +297,7 @@ function editorPayload(confirmImpact = false) {
   const movement = $('editMovement').value;
   return {
     plate: $('modalPlate').value,
+    plate_confirmed: $('confirmPlate').checked,
     movement_class: movement,
     room_number: movement === 'entry' && $('editRoom').value ? Number($('editRoom').value) : null,
     reason: $('editReason').value.trim(),
@@ -306,7 +307,8 @@ function editorPayload(confirmImpact = false) {
 }
 function renderEditorEvent(event) {
   currentEdit.event = event;
-  $('modalPlate').value = event.plate || event.plate_original || '';
+  $('modalPlate').value = event.plate_removed ? '' : event.plate || event.plate_original || '';
+  $('confirmPlate').checked = Boolean(event.plate_manual || event.plate_removed);
   $('editMovement').value = event.movement_class;
   $('editRoom').value = event.room_number ?? '';
   $('roomField').hidden = event.movement_class !== 'entry';
@@ -884,6 +886,7 @@ function bindUI() {
   $('correctionForm').onsubmit = saveCorrection;
   all('[data-close]').forEach((b) => (b.onclick = () => closeDialog(b.closest('dialog'))));
   $('editMovement').onchange = () => ($('roomField').hidden = $('editMovement').value !== 'entry');
+  $('modalPlate').oninput = () => ($('confirmPlate').checked = true);
   $('reportForm').onsubmit = report;
   $('reportForm').oninput = () => {
     reportVersion++;

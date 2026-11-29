@@ -476,8 +476,12 @@ def canonical_item(c, row):
     item.update(
         state=canonical.state(row),
         plate_original=row["plate"],
-        plate=row["plate_manual"] or row["plate"],
-        identification_status="CORREGIDA_MANUALMENTE" if row["plate_manual"] else row["plate_status"],
+        plate=row["plate_effective"],
+        identification_status=(
+            "SIN_PLACA_MANUAL"
+            if row["plate_removed"]
+            else "CORREGIDA_MANUALMENTE" if row["plate_manual"] else row["plate_status"]
+        ),
     )
     return item
 
@@ -495,7 +499,11 @@ def visit_cases(
             visits=[
                 dict(
                     r,
-                    identification_status="CORREGIDA_MANUALMENTE" if r["plate_manual"] else r["plate_status"],
+                    identification_status=(
+                        "SIN_PLACA_MANUAL"
+                        if r["plate_removed"]
+                        else "CORREGIDA_MANUALMENTE" if r["plate_manual"] else r["plate_status"]
+                    ),
                 )
                 for r in result
             ],
@@ -552,6 +560,7 @@ def event_media(ev):
         "verification_status",
         "plate",
         "plate_manual",
+        "plate_removed",
         "plate_original",
         "plate_confidence",
         "plate_candidates",
@@ -675,6 +684,7 @@ class ExceptionalPayload(BaseModel):
 class RecordEditPayload(BaseModel):
     model_config = {"extra": "forbid"}
     plate: str = Field("", max_length=64)
+    plate_confirmed: bool = False
     movement_class: Literal["entry", "exit", "unknown"]
     room_number: int | None = Field(None, gt=0)
     reason: str = Field(min_length=1, max_length=512)
@@ -1002,7 +1012,7 @@ def available_exits(key: str, page: int = Query(1, ge=1), authenticated: dict = 
         if entry["kind"] != "entry" or entry["exit_event_id"] or entry["exceptional_reason"]:
             raise HTTPException(409, "La entrada ya no está disponible")
         rows = c.execute(
-            """SELECT id,instant,camera_id,COALESCE(plate_manual,plate) plate
+            """SELECT id,instant,camera_id,plate_effective plate
                             FROM current_visits WHERE kind='exit' AND instant>=?
                             ORDER BY instant,id LIMIT 26 OFFSET ?""",
             (entry["instant"], (page - 1) * 25),

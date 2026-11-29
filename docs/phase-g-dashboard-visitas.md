@@ -14,7 +14,8 @@ La versión desplegada ya tenía una fuente canónica (`visit_cases`, `visit_lin
 - Un registro sin lectura OCR puede clasificarse y recibir habitación sin inventar una placa; el campo vacío conserva el estado “sin placa”.
 - El endpoint transaccional `PATCH /api/hotel/visit-cases/{event_id}/edit` aplica placa, movimiento, habitación, motivo y asociación con una clave idempotente.
 - `POST /api/hotel/visit-cases/{event_id}/edit-preview` ejecuta las mismas reglas y revierte la transacción, de modo que el operador vea impacto y candidatos antes de confirmar.
-- Una asociación automática exige un único candidato, cronología dentro de la ventana configurada, placa confiable idéntica, contexto corroborante (habitación o continuidad de track) y evidencia disponible. La placa por sí sola nunca cierra una visita.
+- Las asociaciones puramente automáticas del detector conservan la regla estricta: candidato único, cronología dentro de la ventana, placa confiable, contexto corroborante (habitación o continuidad de track) y evidencia disponible.
+- Una placa confirmada explícitamente por un operador habilita una reconciliación distinta: pareja única con la misma placa confiable, cronología y estancia válidas y sin conflictos. Esta modalidad no exige tracking, habitación coincidente ni archivos multimedia.
 - Las asociaciones previas incompatibles producen `409 ASSOCIATION_IMPACT_CONFIRMATION_REQUIRED`; solo una segunda petición explícitamente confirmada puede revocarlas.
 - Los índices únicos parciales de `visit_links` siguen garantizando como máximo un vínculo activo por entrada y salida. `BEGIN IMMEDIATE` serializa correcciones concurrentes.
 - Historial, indicadores y Excel continúan leyendo `current_visits`; no existe un contador ni una fuente paralela en JavaScript.

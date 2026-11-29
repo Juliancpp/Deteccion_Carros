@@ -18,7 +18,12 @@ class HotelStore:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys=ON")
         self._init_schema()
-        self.conn.executescript(visits.SCHEMA)
+        try:
+            self.conn.executescript(visits.SCHEMA)
+        except Exception:
+            self.conn.rollback()
+            self.conn.close()
+            raise
 
     def save_geometry_events(self, events):
         events = list(events)
