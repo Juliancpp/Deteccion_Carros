@@ -3,163 +3,68 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#102a25" />
     <title>Control vehicular · Hotel Relax</title>
     <link rel="stylesheet" href="/static/dashboard.css" />
   </head>
   <body>
     <a class="skip" href="#main">Ir al contenido</a>
-    <header>
-      <a class="brand" href="#control"><b>HR</b> Hotel Relax</a>
+    <aside class="sidebar">
+      <a class="brand" href="#control" aria-label="Hotel Relax · Control vehicular">
+        <span class="brand-mark">HR</span><span><b>Hotel Relax</b><small>Control vehicular</small></span>
+      </a>
       <nav aria-label="Navegación principal">
-        <a href="#control">Control</a><a href="#historial">Historial</a><a href="#reportes">Reportes</a
-        ><a href="#camaras">Cámaras</a><a href="#configuracion">Configuración</a>
+        <a href="#control" aria-label="Control"><span aria-hidden="true">⌂</span>Dashboard</a>
+        <a href="#historial"><span aria-hidden="true">≡</span>Historial</a>
+        <a href="#reportes"><span aria-hidden="true">↧</span>Reportes</a>
+        <a href="#camaras"><span aria-hidden="true">◉</span>Cámaras</a>
+        <a href="#configuracion"><span aria-hidden="true">⚙</span>Configuración</a>
       </nav>
-      <span id="userGreeting"></span><button id="logoutBtn">Cerrar sesión</button>
-    </header>
+      <div class="sidebar-foot">
+        <span class="avatar" aria-hidden="true">OP</span>
+        <span><small>Sesión activa</small><b id="userGreeting"></b></span>
+        <button id="logoutBtn" class="icon-button" aria-label="Cerrar sesión">↪</button>
+      </div>
+    </aside>
     <main id="main">
       <div class="headline">
-        <div>
-          <small>Hotel Relax · Latacunga</small>
-          <h1 id="title">Control vehicular</h1>
-        </div>
-        <span id="detectorStatus" role="status">Consultando detector…</span>
+        <div><small>Hotel Relax · Latacunga</small><h1 id="title">Control vehicular</h1><p>Seguimiento operativo de visitas y evidencias.</p></div>
+        <span id="detectorStatus" class="status-pill" role="status">Consultando detector…</span>
       </div>
-      <p id="operationMessage" role="status"></p>
+      <p id="operationMessage" class="toast" role="status"></p>
       <section id="overview">
-        <div class="section-head">
-          <h2>Resumen de visitas</h2>
-          <label>Periodo <input type="month" id="monthPicker" disabled /></label>
-        </div>
+        <div class="section-head"><div><span class="eyebrow">Resumen</span><h2>Estado de visitas</h2></div><label>Periodo <input type="month" id="monthPicker" disabled /></label></div>
         <div class="cards">
-          <button data-category="visits_completed">
-            Visitas completadas<strong id="statVisitasActivas">—</strong>
-          </button>
-          <button data-category="entries_unpaired">
-            Entradas sin salida<strong id="statEntradas">—</strong>
-          </button>
-          <button data-category="exits_unpaired">
-            Salidas sin entrada<strong id="statSalidas">—</strong>
-          </button>
-          <button data-category="review_pending">
-            Revisión pendiente<strong id="statPending">—</strong>
-          </button>
+          <button data-category="visits_completed"><span class="card-icon success">✓</span><span>Visitas completadas</span><strong id="statVisitasActivas">—</strong><small>Entrada y salida vinculadas</small></button>
+          <button data-category="entries_unpaired"><span class="card-icon info">↘</span><span>Entradas sin salida</span><strong id="statEntradas">—</strong><small>Visitas actualmente abiertas</small></button>
+          <button data-category="exits_unpaired"><span class="card-icon neutral">↗</span><span>Salidas sin entrada</span><strong id="statSalidas">—</strong><small>Movimientos por conciliar</small></button>
+          <button data-category="review_pending"><span class="card-icon warning">!</span><span>Revisión pendiente</span><strong id="statPending">—</strong><small>Casos que requieren atención</small></button>
         </div>
       </section>
       <section id="history">
-        <div class="section-head">
-          <h2 id="listTitle">Historial de visitas</h2>
-          <a id="historyLink" href="#historial">Abrir historial</a>
-        </div>
+        <div class="section-head"><div><span class="eyebrow">Operación</span><h2 id="listTitle">Historial de visitas</h2></div><a id="historyLink" class="text-action" href="#historial">Abrir historial →</a></div>
         <form id="filterForm" class="filters">
-          <label>Buscar<input name="q" type="search" placeholder="ID, placa o habitación" /></label>
-          <label>Mes<input id="historyMonth" type="month" /></label>
-          <label>Desde<input name="date_from" type="date" /></label
-          ><label>Hasta<input name="date_to" type="date" /></label>
-          <label>Estado<select name="state" class="states"></select></label
-          ><label
-            >Cámara<select name="camera">
-              <option value="">Todas</option>
-              <option>A1</option>
-              <option>A5</option>
-            </select></label
-          >
-          <label>Habitación<input name="room" type="number" min="1" /></label
-          ><label>Placa<input name="plate" maxlength="64" /></label>
-          <label
-            >Orden<select name="order">
-              <option value="desc">Más reciente</option>
-              <option value="asc">Más antigua</option>
-            </select></label
-          >
-          <button class="primary">Filtrar</button><button type="button" id="clearFilters">Limpiar</button>
+          <label class="grow">Buscar<input name="q" type="search" placeholder="ID, placa o habitación" /></label><label>Mes<input id="historyMonth" type="month" /></label><label>Desde<input name="date_from" type="date" /></label><label>Hasta<input name="date_to" type="date" /></label>
+          <label>Estado<select name="state" class="states"></select></label><label>Cámara<select name="camera"><option value="">Todas</option><option>A1</option><option>A5</option></select></label><label>Habitación<input name="room" type="number" min="1" /></label><label>Placa<input name="plate" maxlength="64" /></label>
+          <label>Orden<select name="order"><option value="desc">Más reciente</option><option value="asc">Más antigua</option></select></label><button class="primary">Filtrar</button><button type="button" id="clearFilters" class="secondary">Limpiar</button>
         </form>
-        <div class="scroll">
-          <table>
-            <caption class="sr">
-              Visitas en el periodo seleccionado
-            </caption>
-            <thead>
-              <tr>
-                <th>Fecha y procedencia</th>
-                <th>Cámara</th>
-                <th>Placa</th>
-                <th>Habitación</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="eventsTable"></tbody>
-          </table>
-        </div>
-        <div class="foot">
-          <span id="eventsMeta" role="status"></span
-          ><button id="btnPrevPage" aria-label="Página anterior">←</button><span id="pageIndicator"></span
-          ><button id="btnNextPage" aria-label="Página siguiente">→</button>
-        </div>
+        <div class="scroll"><table><caption class="sr">Visitas en el periodo seleccionado</caption><thead><tr><th>Fecha y procedencia</th><th>Cámara</th><th>Placa</th><th>Habitación</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="eventsTable"></tbody></table></div>
+        <div class="foot"><span id="eventsMeta" role="status"></span><button id="btnPrevPage" aria-label="Página anterior">←</button><span id="pageIndicator"></span><button id="btnNextPage" aria-label="Página siguiente">→</button></div>
       </section>
-      <section id="reports" hidden>
-        <h2>Exportar visitas</h2>
-        <form id="reportForm" class="filters">
-          <label>Mes<input type="month" name="month" /></label
-          ><label>Desde<input type="date" name="date_from" /></label
-          ><label>Hasta<input type="date" name="date_to" /></label
-          ><label>Estado<select name="state" class="states"></select></label
-          ><button class="primary">Generar Excel</button>
-        </form>
-        <p id="reportStatus" role="status"></p>
-        <a hidden id="download" download="visitas.xlsx">Descargar Excel generado</a>
-      </section>
-      <section id="cameras" hidden>
-        <h2>Estado de captura</h2>
-        <div id="cameraGrid"></div>
-      </section>
-      <section id="settings" hidden>
-        <h2>Preferencias del dashboard</h2>
-        <p>Zona horaria · America/Guayaquil (solo lectura)</p>
-        <p id="readOnlySettings"></p>
-        <p>Las credenciales y los parámetros del detector se administran en el servidor.</p>
-        <form id="settingsForm" class="filters">
-          <label
-            >Visitas por página<input
-              id="pageSize"
-              disabled
-              required
-              type="number"
-              min="1"
-              max="100" /></label
-          ><button class="primary" hidden>Guardar cambios</button>
-        </form>
-        <p id="settingStatus" role="status"></p>
-        <div id="revisions"></div>
-      </section>
+      <section id="reports" hidden><span class="eyebrow">Datos canónicos</span><h2>Exportar visitas</h2><p>El archivo usa los mismos filtros y registros que el historial.</p><form id="reportForm" class="filters"><label>Mes<input type="month" name="month" /></label><label>Desde<input type="date" name="date_from" /></label><label>Hasta<input type="date" name="date_to" /></label><label>Estado<select name="state" class="states"></select></label><button class="primary">Generar Excel</button></form><p id="reportStatus" role="status"></p><a hidden id="download" class="download" download="visitas.xlsx">Descargar Excel generado</a></section>
+      <section id="cameras" hidden><span class="eyebrow">Telemetría local</span><h2>Estado de captura</h2><div id="cameraGrid"></div></section>
+      <section id="settings" hidden><span class="eyebrow">Administración</span><h2>Preferencias del dashboard</h2><p>Zona horaria · America/Guayaquil (solo lectura)</p><p id="readOnlySettings"></p><p>Las credenciales y los parámetros del detector se administran en el servidor.</p><form id="settingsForm" class="filters"><label>Visitas por página<input id="pageSize" disabled required type="number" min="1" max="100" /></label><button class="primary" hidden>Guardar cambios</button></form><p id="settingStatus" role="status"></p><div id="revisions"></div></section>
     </main>
-    <dialog id="associationModal" aria-labelledby="associationTitle">
-      <h2 id="associationTitle">Asociar salida</h2>
-      <p id="selectedEntry"></p>
-      <form id="associationForm">
-        <div id="availableExits"></div>
-        <p id="associationMessage" role="status"></p>
-        <button id="confirmAssociation" class="primary">Completar visita</button>
-        <button type="button" data-close>Cancelar</button>
-      </form>
+    <dialog id="associationModal" aria-labelledby="associationTitle"><div class="dialog-head"><div><span class="eyebrow">Conciliación manual</span><h2 id="associationTitle">Asociar salida</h2></div><button type="button" data-close aria-label="Cerrar">×</button></div><p id="selectedEntry"></p><form id="associationForm"><div id="availableExits"></div><p id="associationMessage" role="status"></p><div class="dialog-actions"><button id="confirmAssociation" class="primary">Completar visita</button><button type="button" data-close>Cancelar</button></div></form></dialog>
+    <dialog id="editor" class="editor-dialog" aria-labelledby="editorTitle">
+      <div class="dialog-head"><div><span class="eyebrow">Corrección auditada</span><h2 id="editorTitle">Editar registro</h2></div><button type="button" data-close aria-label="Cerrar">×</button></div>
+      <form id="correctionForm"><div class="editor-layout"><div class="editor-evidence"><div id="editorMedia" class="media-stage"></div><div id="editorOriginal" class="original-data"></div></div><div class="editor-fields">
+        <label id="editorEventLabel">Registro<select id="editEvent"></select></label><label>Placa corregida<input id="modalPlate" maxlength="64" autocomplete="off" placeholder="Sin placa asignada" /></label><label>Clasificación<select id="editMovement" required><option value="entry">Entrada</option><option value="exit">Salida</option><option value="unknown">Sin resolver</option></select></label>
+        <label id="roomField">Habitación<select id="editRoom"><option value="">Sin asignar</option><option value="1">Habitación 1</option><option value="2">Habitación 2</option><option value="3">Habitación 3</option><option value="4">Habitación 4</option><option value="5">Habitación 5</option><option value="6">Habitación 6</option></select></label>
+        <label>Motivo de la corrección<textarea id="editReason" required maxlength="512" rows="3" placeholder="Describe por qué se modifica el registro"></textarea></label><fieldset><legend>Posibles asociaciones</legend><div id="editCandidates"><p>Sin alternativas compatibles.</p></div></fieldset>
+      </div></div><p id="correctionMessage" role="status"></p><div class="dialog-actions"><button id="btnSaveCorrection" class="primary">Guardar cambios</button><button type="button" data-close>Cancelar</button></div></form>
     </dialog>
-    <dialog id="editor" aria-labelledby="editorTitle">
-      <h2 id="editorTitle"></h2>
-      <form id="correctionForm">
-        <p>Lectura original · <strong id="modalPlateOriginal"></strong></p>
-        <label id="editLabel" for="modalPlate">Placa corregida</label><input id="modalPlate" required />
-        <p id="correctionMessage" role="status"></p>
-        <button id="btnSaveCorrection" class="primary">Guardar corrección</button>
-        <button type="button" data-close>Cerrar</button>
-      </form>
-    </dialog>
-    <dialog id="correctionModal" aria-labelledby="detailTitle">
-      <div class="section-head">
-        <h2 id="detailTitle">Detalle de visita</h2>
-        <button id="btnCloseModal" data-close>Cerrar</button>
-      </div>
-      <div id="modalAuditLogs"></div>
-    </dialog>
+    <dialog id="correctionModal" aria-labelledby="detailTitle"><div class="dialog-head"><div><span class="eyebrow">Expediente de visita</span><h2 id="detailTitle">Detalle de visita</h2></div><button id="btnCloseModal" data-close aria-label="Cerrar">×</button></div><div id="modalAuditLogs"></div></dialog>
     <script src="/static/app.js"></script>
   </body>
 </html>
